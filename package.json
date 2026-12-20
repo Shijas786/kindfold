@@ -13,7 +13,6 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
     "@reown/appkit": "^1.8.24",
-    "@zama-fhe/sdk": "3.9.2",
     "lucide-react": "^1.94.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
@@ -21,12 +20,10 @@
     "viem": "^2.58.14"
   },
   "devDependencies": {
-    "@fhevm/solidity": "0.14.9",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "prettier": "^3.10.3",
-    "solc": "0.8.33",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
@@ -34,7 +31,6 @@
   "type": "module",
   "overrides": {
     "semver": "7.8.6",
-    "zod": "4.6.7",
-    "tmp": "0.2.7"
+    "zod": "4.6.7"
   }
 }

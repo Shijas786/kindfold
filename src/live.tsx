@@ -6,11 +6,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { isValidPayAddress } from "@anomaorg/anoma-app-sdk";
-import { roles, short } from "./fund";
+import { roles, short, scaled } from "./fund";
 import { lookup, sample, validHash, type Evidence } from "./chain";
 import { CopyValue } from "./common";
-const scaled = (amount: number) =>
-  (amount / 10000).toFixed(4).replace(/(\.\d\d)0+$/, "$1");
 export function Handoff({
   amounts,
   demo,
@@ -34,27 +32,27 @@ export function Handoff({
       <span className="kicker">Optional · BSC mainnet · Real USDT</span>
       <h2>Prepare a live batch</h2>
       <p>
-        Separate from the testnet desk. Only run this if you approve spending
-        real funds. The current split is scaled to 1 USDT plus fees. Use
-        separate AnomaPay receiving addresses you control. Record starting
-        balances first.
+        The $100 draft stays here. This separate payment uses 1 USDT plus fees.
+        Enter distinct AnomaPay addresses you control and record their starting
+        balances.
       </p>
       {roles.map(
         (role, i) =>
           amounts[i] > 0 && (
-            <label className="field" key={role}>
+            <div className="field" key={role}>
               <span className="between">
                 {role}
                 <b>{scaled(amounts[i])} USDT</b>
               </span>
               {locked ? (
                 <span className="between address">
-                  <code>{short(payees[i])}</code>
-                  <CopyValue value={payees[i]} />
+                  <code>{payees[i]}</code>
+                  <CopyValue value={payees[i]} label="Address" />
                 </span>
               ) : (
                 <>
                   <input
+                    aria-label={role + " AnomaPay address"}
                     maxLength={200}
                     autoComplete="off"
                     spellCheck="false"
@@ -77,15 +75,16 @@ export function Handoff({
                   )}
                 </>
               )}
-            </label>
+            </div>
           ),
       )}
       {locked ? (
         <>
           <p>
             Start a new payroll cycle. Copy the addresses and amounts above.
-            Confirm BNB Smart Chain, USDT and a single shielded batch. Stop if
-            fees reduce a payout, a minimum applies or the batch splits.
+            Compare each full address after pasting. Confirm BNB Smart Chain,
+            USDT and a single shielded batch. Stop if fees reduce a payout, a
+            minimum applies or the batch splits.
           </p>
           <a
             className="primary"
@@ -119,7 +118,7 @@ export function Handoff({
             disabled={!valid.every(Boolean) || !demo.length}
             onClick={() => lock(true)}
           >
-            Review handoff <ArrowRight />
+            Review 1 USDT batch <ArrowRight />
           </button>
         </>
       )}
@@ -228,6 +227,10 @@ export function Verify({ amounts }: { amounts: number[] }) {
           </p>
           <details>
             <summary>Match an output commitment</summary>
+            <p>
+              Use a commitment from the actual transfer. Local draft commitments
+              won’t match.
+            </p>
             <input
               aria-label="Output commitment"
               placeholder="0x… from your private receipt"
@@ -249,7 +252,7 @@ export function Verify({ amounts }: { amounts: number[] }) {
           </details>
           {!example && (
             <details>
-              <summary>Reconcile the 1 USDT test</summary>
+              <summary>Reconcile the 1 USDT batch</summary>
               <p>
                 Enter each recipient’s independently observed net increase,
                 excluding unrelated activity. These checks are self-reported,

@@ -1,15 +1,15 @@
 import { createAppKit } from "@reown/appkit";
-import { bscTestnet } from "@reown/appkit/networks";
+import { bsc } from "@reown/appkit/networks";
 import { isAddress, type EIP1193Provider } from "viem";
 import type { Wallet } from "./wallet";
 
-const network = "eip155:97";
+const network = "eip155:56";
 const kit = createAppKit({
   projectId: import.meta.env.VITE_REOWN_PROJECT_ID,
-  networks: [bscTestnet],
+  networks: [bsc],
   metadata: {
     name: "Kindfold",
-    description: "Encrypted mock payouts on BSC Testnet. Test gas only.",
+    description: "Sign a split summary. No funds move.",
     url: location.origin + location.pathname,
     icons: [new URL("../heart.svg", import.meta.url).href],
   },
@@ -44,7 +44,7 @@ async function connectPhone(display: Show): Promise<Wallet> {
         namespaces: {
           eip155: {
             chains: [network],
-            methods: ["eth_signTypedData_v4", "eth_sendTransaction"],
+            methods: ["eth_signTypedData_v4"],
             events: ["accountsChanged", "chainChanged"],
           },
         },
@@ -53,15 +53,14 @@ async function connectPhone(display: Show): Promise<Wallet> {
       .filter(
         ([key, ns]) =>
           (key === "eip155" || key === network) &&
-          ns.methods.includes("eth_signTypedData_v4") &&
-          ns.methods.includes("eth_sendTransaction"),
+          ns.methods.includes("eth_signTypedData_v4"),
       )
       .flatMap(([, ns]) => ns.accounts)
       .find((id) => id.startsWith(network + ":"))
       ?.split(":")[2];
     if (!account || !isAddress(account)) {
       if (session) await provider.disconnect();
-      throw Error("BSC Testnet unavailable");
+      throw Error("BNB Smart Chain unavailable");
     }
     return {
       account,

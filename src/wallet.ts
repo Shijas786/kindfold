@@ -5,7 +5,7 @@ import {
   type Address,
   type EIP1193Provider,
 } from "viem";
-import { bscTestnet } from "viem/chains";
+import { bsc } from "viem/chains";
 import { digest, type Bill } from "./fund";
 export type Provider = {
   name: string;
@@ -59,18 +59,18 @@ export async function connect(p: Provider): Promise<Wallet> {
 export async function signApproval({ provider, account }: Wallet, bill: Bill) {
   const client = createWalletClient({
     account,
-    chain: bscTestnet,
+    chain: bsc,
     transport: custom(provider),
   });
-  if ((await client.getChainId()) !== bscTestnet.id)
-    await client.switchChain({ id: bscTestnet.id });
-  if ((await client.getChainId()) !== bscTestnet.id)
-    throw Error("Switch to BSC Testnet to sign.");
+  if ((await client.getChainId()) !== bsc.id)
+    await client.switchChain({ id: bsc.id });
+  if ((await client.getChainId()) !== bsc.id)
+    throw Error("Switch to BNB Smart Chain to sign.");
   const data = {
     domain: {
-      name: "Kindfold • BSC testnet split",
+      name: "Kindfold split summary • No payment",
       version: "1",
-      chainId: bscTestnet.id,
+      chainId: bsc.id,
     },
     types: {
       Preview: [

@@ -34,6 +34,7 @@ import {
   split,
   digest,
   initial,
+  Once,
   type Terms,
   type SignedBill,
 } from "./fund";
@@ -47,18 +48,6 @@ import {
 } from "./wallet";
 import { Modal, CopyValue } from "./common";
 import { Handoff, Verify } from "./live";
-import {
-  explorer,
-  verifyPayment,
-  match,
-  network,
-  readPayment,
-  validateNetwork,
-  type Evidence,
-} from "./testnet";
-import type { Pending } from "./payout";
-import example from "./example.json";
-import { validHash } from "./chain";
 
 type Sheet =
   | "wallet"
@@ -83,30 +72,27 @@ function Brand() {
 }
 function ReceiptCard({
   receipt,
-  hash,
   share = false,
 }: {
   receipt: Receipt;
-  hash?: Evidence["hash"];
   share?: boolean;
 }) {
   const { line } = receipt;
-  const url = home + "#receipt=" + btoa(JSON.stringify({ ...receipt, hash }));
+  const url = home + "#receipt=" + btoa(JSON.stringify(receipt));
   return (
     <div className="receipt">
       <span className="kicker">
-        {hash ? "Testnet receipt" : "Archived preview"} · {line.caseId} / v
-        {line.revision}
+        Split statement · {line.caseId} / v{line.revision}
       </span>
       <h2>
         {roles[line.index]} {line.index ? "refund" : "payment"}
       </h2>
       <div className="display">
-        {money(line.cents)} <small>{hash ? "mock USDC" : "demo USDT"}</small>
+        {money(line.cents)} <small>USDT</small>
       </div>
       <b className="inline">
         <CheckCircle2 />
-        Test signature verified
+        Draft signature verified
       </b>
       <div className="panel">
         <span className="between">
@@ -115,16 +101,6 @@ function ReceiptCard({
         <span className="between">
           Your output <code>{short(line.commitment)}</code>
         </span>
-        {hash && (
-          <a
-            className="inline"
-            href={explorer(hash)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            BSC Testnet · {short(hash)} <ArrowUpRight />
-          </a>
-        )}
       </div>
       {share && (
         <div className="share">
@@ -140,51 +116,17 @@ function ReceiptCard({
         </div>
       )}
       <p className="note">
-        {hash
-          ? "Public fixture signature, not proof of the amount. Compare the Anoma commitment with the testnet event. No real money."
-          : "Local preview only. No transaction was submitted."}
+        A local AnomaPay resource, not proof of payment. The demo uses public
+        test identities. No funds moved.
       </p>
     </div>
   );
 }
-function LinkedReceipt({
-  receipt,
-  hash,
-}: {
-  receipt: Receipt;
-  hash: Evidence["hash"];
-}) {
-  const [state, set] = useState("checking");
-  useEffect(() => {
-    async function check() {
-      await validateNetwork();
-      const event = readPayment(await network.getTransactionReceipt({ hash }));
-      const { index, root, commitment } = receipt.line;
-      set(
-        event.root === root && event.notes[index] === commitment
-          ? "matched"
-          : "invalid",
-      );
-    }
-    check().catch(() => set("invalid"));
-  }, [hash, receipt]);
-  if (state === "checking")
-    return <p role="status">Matching testnet output…</p>;
-  if (state !== "matched")
-    return (
-      <p role="alert">Could not match this receipt to the testnet payment.</p>
-    );
-  return <ReceiptCard receipt={receipt} hash={hash} />;
-}
 function Reader({ desk }: { desk: Desk }) {
   try {
-    const receipt = JSON.parse(atob(fragment.substring(8))) as Receipt & {
-      hash?: string;
-    };
+    const receipt = JSON.parse(atob(fragment.substring(8))) as Receipt;
     desk.verifyReceipt(receipt);
-    if (receipt.hash === undefined) return <ReceiptCard receipt={receipt} />;
-    if (!validHash(receipt.hash)) throw Error();
-    return <LinkedReceipt receipt={receipt} hash={receipt.hash} />;
+    return <ReceiptCard receipt={receipt} />;
   } catch {
     return (
       <>
@@ -322,7 +264,7 @@ function WalletPicker({
       if (!signal.aborted) {
         display("");
         fail(
-          "Connection declined or unavailable. Check BSC Testnet support or verify the example without a wallet.",
+          "Connection declined or unavailable. Check BNB Smart Chain support or continue without a wallet.",
         );
       }
     } finally {
@@ -335,7 +277,7 @@ function WalletPicker({
     "https://link.metamask.io/dapp/" + location.host + location.pathname;
   return (
     <>
-      <span className="kicker">Optional · BSC Testnet (97)</span>
+      <span className="kicker">Optional · BNB Smart Chain (56)</span>
       <h2>{wallet ? "Connected wallet" : phone || "Connect wallet"}</h2>
       {wallet ? (
         <>
@@ -364,7 +306,7 @@ function WalletPicker({
         <>
           <p>
             {isBinance
-              ? "Scan with Binance Wallet or open it on this phone. Some versions don’t support BSC Testnet."
+              ? "Scan with Binance Wallet or open it on this phone. Only approve a connection you started."
               : "Scan with your phone wallet to connect to this desk. Only approve a connection you started."}
           </p>
           {uri ? (
@@ -403,8 +345,7 @@ function WalletPicker({
       ) : (
         <>
           <p>
-            Sign a split, then confirm one BSC Testnet transaction. You need
-            test BNB for gas. No wallet tokens or approvals.
+            Sign a split summary only. No transactions, gas or token approvals.
           </p>
           {phoneEnabled && (
             <button
@@ -503,15 +444,14 @@ function Privacy() {
         fixtures.
       </p>
       <p>
-        <b>The public</b> sees the operator, three test accounts, the $100 mock
-        deposit and commitments. Zama encrypts the bill and refunds. The
-        published example discloses its amounts by design.
+        <b>The public</b> sees commitments, not private transfer amounts.
+        Deposits and withdrawals can expose addresses. The AnomaPay prover sees
+        witness data.
       </p>
       <p>
-        <b>This desk</b> builds an authorized AnomaPay action from two synthetic
-        inputs. Kindfold records its references alongside encrypted test
-        transfers, not an Anoma shielded settlement. The operator controls all
-        three test accounts.
+        <b>This desk</b> runs the AnomaPay SDK locally with two synthetic
+        inputs. It never broadcasts. Actual payments are signed separately in
+        AnomaPay Business.
       </p>
       <a
         className="inline"
@@ -524,59 +464,19 @@ function Privacy() {
     </>
   );
 }
-const storageKey = "kindfold:97:submitted";
-function remember(payment?: Pending) {
-  try {
-    if (payment) sessionStorage.setItem(storageKey, JSON.stringify(payment));
-    else sessionStorage.removeItem(storageKey);
-  } catch {
-    // Private browsing can disable tab storage. Keep the in-memory copy.
-  }
-}
-function restore(): Pending | undefined {
-  try {
-    const value = sessionStorage.getItem(storageKey);
-    if (!value) return;
-    const saved = JSON.parse(value) as Pending;
-    const expected = split(saved.terms);
-    if (
-      !validHash(saved.hash) ||
-      !validHash(saved.result.root) ||
-      !/^0x[0-9a-f]{40}$/i.test(saved.operator) ||
-      saved.result.receipts.length !== expected.filter(Boolean).length ||
-      !expected.every(
-        (cents, i) =>
-          !cents ||
-          saved.result.receipts.some(
-            ({ line }) =>
-              line.index === i &&
-              line.cents === cents &&
-              line.root === saved.result.root &&
-              line.revision === saved.terms.revision,
-          ),
-      )
-    )
-      throw Error();
-    return saved;
-  } catch {
-    remember();
-  }
-}
 function App() {
   const [desk, ready] = useState<Desk>();
   const [broken, breakSdk] = useState(false);
   const [sheet, open] = useState<Sheet>();
-  const [pending, submitted] = useState<Pending | undefined>(restore);
-  const [terms, setTerms] = useState(pending?.terms ?? initial);
+  const [terms, setTerms] = useState(initial);
   const [previous, store] = useState<SignedBill>();
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, wait] = useState(false);
   const [notice, say] = useState("");
   const [refusal, reject] = useState("");
   const [result, complete] = useState<Result>();
-  const [evidence, record] = useState<Evidence>();
-  const [stage, status] = useState("");
   const [receipt, show] = useState<Receipt>();
+  const guard = useRef(new Once<Result>());
   const amounts = split(terms);
   const contributions = [terms.first, total - terms.first];
   const current = useMemo(() => desk?.issue(terms), [desk, terms]);
@@ -606,7 +506,6 @@ function App() {
     }
   }
   function change(next: Terms) {
-    if (pending) return;
     store(current);
     setTerms(next);
     present();
@@ -621,59 +520,26 @@ function App() {
       reject((e as Error).message);
     }
   }
-  async function approve(sample = false) {
+  async function approve() {
     if (!desk || !current || busy) return;
     wait(true);
     say("");
     try {
-      if (sample && !pending) {
-        status("Checking BSC Testnet…");
-        const {
-          hash,
-          proof,
-          result: published,
-        } = example as Evidence & { result: Result };
-        const event = await verifyPayment(hash, proof);
-        match(event, published, event.operator);
-        published.receipts.forEach(desk.verifyReceipt);
-        setTerms(initial);
-        complete(published);
-        record({ hash, proof });
-      } else if (wallet) {
-        status("Sign the split…");
-        const intent =
-          pending?.result ??
-          desk.settle(current, terms, await signApproval(wallet, current.bill));
-        intent.receipts.forEach(desk.verifyReceipt);
-        const { pay } = await import("./payout");
-        const confirmed = await pay(
-          wallet,
-          intent,
-          terms,
-          pending,
-          (payment) => {
-            remember(payment);
-            submitted(payment);
-          },
-          status,
-        );
-        record(confirmed);
-        complete(intent);
-        submitted(undefined);
-      } else {
-        open("wallet");
-        return;
-      }
-      say("");
-      open(undefined);
+      const consent = wallet
+        ? await signApproval(wallet, current.bill)
+        : digest(current.bill);
+      const settled = guard.current.run(() =>
+        desk.settle(current, terms, consent),
+      );
+      complete(settled);
+      open("handoff");
     } catch {
       say(
-        sample
-          ? "Could not verify the recorded payout. Check your connection and try again."
-          : "Payment not verified. Check your wallet activity before retrying. Use BSC Testnet with test BNB for gas.",
+        wallet
+          ? "Wallet approval or verification failed. Nothing moved."
+          : "Could not authorize the action. Nothing moved.",
       );
     } finally {
-      status("");
       wait(false);
     }
   }
@@ -686,18 +552,16 @@ function App() {
       say("Receipt signature failed.");
     }
   }
-  async function retry() {
-    if (!result || !evidence || busy) return;
-    wait(true);
-    say("Checking finality and payment proof…");
-    try {
-      const event = await verifyPayment(evidence.hash, evidence.proof);
-      match(event, result, event.operator);
-      say("Verified on BSC Testnet. No new transaction sent.");
-    } catch {
-      say("Could not recheck payment. Try again later.");
-    } finally {
-      wait(false);
+  function retry() {
+    if (
+      result &&
+      guard.current.run(() => {
+        throw Error();
+      }) === result
+    ) {
+      say(
+        "This draft is already prepared. No new outputs created. Check any payments separately in AnomaPay.",
+      );
     }
   }
   if (fragment.startsWith("receipt="))
@@ -735,10 +599,13 @@ function App() {
             >
               Fund desk
             </button>
-            <button onClick={() => present("handoff")}>
-              AnomaPay Business
+            <button
+              onClick={() => present(result ? "handoff" : "review")}
+              disabled={!current}
+            >
+              Live payout
             </button>
-            <button onClick={() => present("verify")}>Mainnet verifier</button>
+            <button onClick={() => present("verify")}>Verify on BSC</button>
           </nav>
           <div className="actions">
             <button className="wallet" onClick={() => present("wallet")}>
@@ -782,7 +649,7 @@ function App() {
               Final bill
               <strong>
                 {money(terms.bill)}
-                {!result && !pending && (
+                {!result && (
                   <button
                     className="edit"
                     aria-label="Edit final bill"
@@ -806,18 +673,18 @@ function App() {
             <div className="proof" role="status">
               <ShieldCheck />
               <span>
-                <b>BSC Testnet · Payout verified</b>
+                <b>AnomaPay draft verified</b>
                 <small>
-                  {result.inputs} SDK inputs · {result.receipts.length} receipts
-                  · Zama proof checked
+                  {result.inputs} inputs · {result.receipts.length} matched
+                  outputs · Not broadcast
                 </small>
               </span>
             </div>
           )}
           <div className="between sub">
-            <span>{result ? "Individual receipts" : "Payout split"}</span>
-            {result || pending ? (
-              <span>{result ? "Open to share" : "Submitted"}</span>
+            <span>{result ? "Individual statements" : "Payout split"}</span>
+            {result ? (
+              <span>Open to share</span>
             ) : (
               <button className="inline" onClick={() => present("edit")}>
                 Edit split <PencilLine />
@@ -832,7 +699,7 @@ function App() {
                   className="row"
                   key={role}
                   onClick={() => (item ? view(item) : present("edit"))}
-                  disabled={!!pending || (!!result && !item)}
+                  disabled={!!result && !item}
                 >
                   <span className="tile">
                     {!i ? <Hospital /> : <HandHeart />}
@@ -861,12 +728,15 @@ function App() {
                   Public view <ArrowRight />
                 </button>
               </div>
+              <button className="primary" onClick={() => present("handoff")}>
+                Prepare live batch <ArrowRight />
+              </button>
               <div className="between">
                 <button className="inline" onClick={retry}>
                   <RotateCcw />
-                  Recheck payment
+                  Reopen draft status
                 </button>
-                <a className="inline" href={home} onClick={() => remember()}>
+                <a className="inline" href={home}>
                   New split <ArrowRight />
                 </a>
               </div>
@@ -875,34 +745,21 @@ function App() {
             <>
               <button
                 className="primary"
-                disabled={!current || busy}
+                disabled={!current}
                 onClick={() => {
                   present("review");
                 }}
               >
                 {broken
                   ? "SDK unavailable · Reload"
-                  : busy
-                    ? stage
-                    : current
-                      ? pending
-                        ? "Check submitted payout"
-                        : "Review split"
-                      : "Starting AnomaPay…"}
+                  : current
+                    ? "Review split"
+                    : "Starting AnomaPay…"}
                 <ArrowRight />
               </button>
               <p className="note center">
-                BSC Testnet · Mock USDC only · No real funds
+                Real USDT moves only in AnomaPay Business
               </p>
-              {!pending && (
-                <button
-                  className="inline centered"
-                  disabled={busy || !desk}
-                  onClick={() => approve(true)}
-                >
-                  Verify the $70 testnet example <ArrowRight />
-                </button>
-              )}
             </>
           )}
           {notice && !sheet && (
@@ -929,13 +786,13 @@ function App() {
         </button>
       </footer>
       {sheet && (
-        <Modal label={sheet} close={() => present()}>
+        <Modal key={sheet} label={sheet} close={() => present()}>
           {sheet === "edit" && <Change terms={terms} save={change} />}
           {sheet === "privacy" && <Privacy />}
           {sheet === "public" && result && (
             <>
-              <span className="kicker">BSC Testnet · Finalized</span>
-              <h2>What the chain sees</h2>
+              <span className="kicker">Local preview · Not broadcast</span>
+              <h2>Inside the draft</h2>
               <p>
                 Compare these opaque commitments with the individual receipts.
                 The action root links the outputs without listing a name or
@@ -957,20 +814,13 @@ function App() {
                 ))}
               </div>
               <p className="note">
-                Zama verified the transfers against the encrypted split. Anoma
-                commitments are references, not a proof of the encrypted
-                amounts. Operator and test account addresses are public.
+                Simplified action fields. The real chain also reveals timing,
+                nullifiers, contract activity and, for deposits and withdrawals,
+                public addresses.
               </p>
-              {evidence && (
-                <a
-                  className="primary"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={explorer(evidence.hash)}
-                >
-                  View on BscScan <ArrowUpRight />
-                </a>
-              )}
+              <button className="primary" onClick={() => present("verify")}>
+                Inspect a real BSC transaction <ArrowRight />
+              </button>
             </>
           )}
           {sheet === "wallet" && (
@@ -991,7 +841,7 @@ function App() {
             />
           )}
           {sheet === "receipt" && receipt && (
-            <ReceiptCard receipt={receipt} hash={evidence?.hash} share />
+            <ReceiptCard receipt={receipt} share />
           )}
           {sheet === "review" && current && (
             <>
@@ -1012,13 +862,13 @@ function App() {
                 ))}
                 <hr />
                 <span className="between">
-                  Total <b>100 mock USDC</b>
+                  Total <b>100 USDT</b>
                 </span>
               </div>
               <p>
-                Kindfold records Anoma SDK commitments and pays three test
-                accounts you control using Zama encryption. One transaction on
-                BSC Testnet, not an Anoma mainnet payment.
+                Check the $100 split locally. For a live transfer, the next step
+                scales it to 1 USDT plus fees on BNB Smart Chain. Only AnomaPay
+                Business can send it.
               </p>
               <button disabled={busy} className="inline" onClick={stale}>
                 <RotateCcw />
@@ -1036,36 +886,18 @@ function App() {
                   {notice}
                 </p>
               )}
-              {pending && (
-                <a
-                  className="inline"
-                  href={explorer(pending.hash)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Submitted · {short(pending.hash)} <ArrowUpRight />
-                </a>
-              )}
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => approve()}
-              >
+              <button className="primary" disabled={busy} onClick={approve}>
                 {busy
-                  ? stage
+                  ? "Checking approval…"
                   : wallet
-                    ? pending
-                      ? "Check again"
-                      : "Sign & pay on testnet"
-                    : "Connect wallet"}
+                    ? "Sign split summary"
+                    : "Prepare split"}
                 <Check />
               </button>
               <p className="note center">
                 {wallet
-                  ? "BSC Testnet · " +
-                    short(wallet.account) +
-                    (pending ? " · Read only" : " · Test gas required")
-                  : "Use a wallet with test BNB for gas"}
+                  ? "BNB Chain message · " + short(wallet.account) + " · No gas"
+                  : "No wallet needed · No payment yet"}
               </p>
             </>
           )}

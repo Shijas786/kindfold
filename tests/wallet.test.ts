@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { initial, makeBill, roles } from "../src/fund";
 
 const requests: string[] = [];
-let chain = "0x38";
+let chain = "0x1";
 const binance = {
   async request({ method, params }: { method: string; params: unknown[] }) {
     requests.push(method);
@@ -13,10 +13,10 @@ const binance = {
       case "eth_chainId":
         return chain;
       case "wallet_switchEthereumChain":
-        assert.deepEqual(params, [{ chainId: "0x61" }]);
+        assert.deepEqual(params, [{ chainId: "0x38" }]);
         return null;
       case "eth_signTypedData_v4":
-        assert.equal(JSON.parse(String(params[1])).domain.chainId, 97);
+        assert.equal(JSON.parse(String(params[1])).domain.chainId, 56);
         return "0x00";
       default:
         throw Error(method);
@@ -42,24 +42,24 @@ browser.addEventListener("eip6963:requestProvider", () => {
 });
 test("Binance and extension discovery deduplicate announcements", () => {
   for (const found of [discover(), discover()]) {
-    assert.deepEqual(
-      found.map((p) => p.name).sort(),
-      ["Binance Web3 Wallet", "Extension"],
-    );
+    assert.deepEqual(found.map((p) => p.name).sort(), [
+      "Binance Web3 Wallet",
+      "Extension",
+    ]);
     assert.equal(found.filter((p) => p.binance).length, 1);
   }
 });
-test("an unsupported network cannot fall back to mainnet signing", async () => {
+test("the wallet signs only a summary on BNB Smart Chain", async () => {
   const wallet = await connect(discover().find((p) => p.binance)!);
   const bill = makeBill(initial, [...roles]);
-  await assert.rejects(signApproval(wallet, bill), /Testnet/);
+  await assert.rejects(signApproval(wallet, bill), /BNB Smart Chain/);
   assert.deepEqual(requests, [
     "eth_requestAccounts",
     "eth_chainId",
     "wallet_switchEthereumChain",
     "eth_chainId",
   ]);
-  chain = "0x61";
+  chain = "0x38";
   requests.length = 0;
   await assert.rejects(signApproval(wallet, bill));
   assert.deepEqual(requests, [

@@ -1,13 +1,12 @@
-import assert from "node:assert/strict";
-import example from "../src/example.json";
-import { match, verifyPayment, type Evidence } from "../src/testnet";
-import type { Result } from "../src/anoma";
+import { lookup, sample } from "../src/chain";
 
-const { hash, proof, result } = example as Evidence & { result: Result };
-const event = await verifyPayment(hash, proof);
-match(event, result, event.operator);
-assert.equal(new Set(event.boxes).size, 3);
+const evidence = await lookup(process.argv[2] ?? sample);
+if (!evidence.final) throw Error("Not yet finalized. Check again later.");
 console.log(
-  "Finalized on BSC Testnet. Commitments and encrypted payment check verified.",
-  hash,
+  evidence.hash.toLowerCase() === sample
+    ? "Unrelated public example."
+    : evidence.hash,
+  "Finalized Anoma execution on BSC. No private amounts or recipients verified.",
 );
+for (const action of evidence.actions)
+  console.log(action.actionTreeRoot, action.commitments.length, "commitments");
