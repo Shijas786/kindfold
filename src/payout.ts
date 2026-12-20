@@ -81,14 +81,16 @@ export async function pay(
       pending = { hash, result, operator: account, terms };
       submitted(pending);
     }
-    const { hash, operator } = pending;
+    const { operator } = pending;
     stage("Waiting for BSC…");
     const receipt = await network.waitForTransactionReceipt({
-      hash,
+      hash: pending.hash,
       timeout: 90000,
     });
+    const hash = receipt.transactionHash;
     const event = readPayment(receipt);
     match(event, result, operator);
+    if (hash !== pending.hash) submitted({ ...pending, hash });
     stage("Verifying encrypted payouts…");
     const { decryptionProof: proof } = await sdk.decryption.decryptPublicValues(
       [event.check],
