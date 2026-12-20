@@ -14,7 +14,6 @@ const kit = createAppKit({
     icons: [new URL("../heart.svg", import.meta.url).href],
   },
   manualWCControl: true,
-  enableReconnect: false,
   enableInjected: false,
   enableEIP6963: false,
   enableCoinbase: false,
