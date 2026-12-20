@@ -17,7 +17,12 @@ import type { Wallet } from "./wallet";
 import type { Result } from "./anoma";
 import type { Terms } from "./fund";
 
-export type Pending = { hash: Hex; result: Result; operator: Address };
+export type Pending = {
+  hash: Hex;
+  result: Result;
+  operator: Address;
+  terms: Terms;
+};
 
 export async function pay(
   wallet: Wallet,
@@ -73,7 +78,7 @@ export async function pay(
         ...call,
         gas: (gas * 12n) / 10n,
       });
-      pending = { hash, result, operator: account };
+      pending = { hash, result, operator: account, terms };
       submitted(pending);
     }
     const { hash, operator } = pending;

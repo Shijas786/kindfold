@@ -521,11 +521,50 @@ function Privacy() {
     </>
   );
 }
+const storageKey = "kindfold:97:submitted";
+function remember(payment?: Pending) {
+  try {
+    if (payment) sessionStorage.setItem(storageKey, JSON.stringify(payment));
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    // Private browsing can disable tab storage. Keep the in-memory copy.
+  }
+}
+function restore(): Pending | undefined {
+  try {
+    const value = sessionStorage.getItem(storageKey);
+    if (!value) return;
+    const saved = JSON.parse(value) as Pending;
+    const expected = split(saved.terms);
+    if (
+      !validHash(saved.hash) ||
+      !validHash(saved.result.root) ||
+      !/^0x[0-9a-f]{40}$/i.test(saved.operator) ||
+      saved.result.receipts.length !== expected.filter(Boolean).length ||
+      !expected.every(
+        (cents, i) =>
+          !cents ||
+          saved.result.receipts.some(
+            ({ line }) =>
+              line.index === i &&
+              line.cents === cents &&
+              line.root === saved.result.root &&
+              line.revision === saved.terms.revision,
+          ),
+      )
+    )
+      throw Error();
+    return saved;
+  } catch {
+    remember();
+  }
+}
 function App() {
   const [desk, ready] = useState<Desk>();
   const [broken, breakSdk] = useState(false);
   const [sheet, open] = useState<Sheet>();
-  const [terms, setTerms] = useState(initial);
+  const [pending, submitted] = useState<Pending | undefined>(restore);
+  const [terms, setTerms] = useState(pending?.terms ?? initial);
   const [previous, store] = useState<SignedBill>();
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, wait] = useState(false);
@@ -533,7 +572,6 @@ function App() {
   const [refusal, reject] = useState("");
   const [result, complete] = useState<Result>();
   const [evidence, record] = useState<Evidence>();
-  const [pending, submitted] = useState<Pending>();
   const [stage, status] = useState("");
   const [receipt, show] = useState<Receipt>();
   const amounts = split(terms);
@@ -603,13 +641,17 @@ function App() {
         const intent =
           pending?.result ??
           desk.settle(current, terms, await signApproval(wallet, current.bill));
+        intent.receipts.forEach(desk.verifyReceipt);
         const { pay } = await import("./payout");
         const confirmed = await pay(
           wallet,
           intent,
           terms,
           pending,
-          submitted,
+          (payment) => {
+            remember(payment);
+            submitted(payment);
+          },
           status,
         );
         record(confirmed);
@@ -821,7 +863,7 @@ function App() {
                   <RotateCcw />
                   Recheck payment
                 </button>
-                <a className="inline" href={home}>
+                <a className="inline" href={home} onClick={() => remember()}>
                   New split <ArrowRight />
                 </a>
               </div>
