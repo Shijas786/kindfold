@@ -38,15 +38,17 @@ async function connectPhone(display: Show): Promise<Wallet> {
   if (!provider) throw Error("WalletConnect unavailable");
   provider.on("display_uri", display);
   try {
-    const session = await provider.connect({
-      namespaces: {
-        eip155: {
-          chains: [network],
-          methods: ["eth_signTypedData_v4"],
-          events: ["accountsChanged", "chainChanged"],
+    const session =
+      provider.session ??
+      (await provider.connect({
+        namespaces: {
+          eip155: {
+            chains: [network],
+            methods: ["eth_signTypedData_v4"],
+            events: ["accountsChanged", "chainChanged"],
+          },
         },
-      },
-    });
+      }));
     const account = Object.entries(session?.namespaces ?? {})
       .filter(
         ([key, ns]) =>
