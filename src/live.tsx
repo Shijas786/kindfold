@@ -34,9 +34,9 @@ export function Handoff({
       <span className="kicker">Optional · BSC mainnet · Real USDT</span>
       <h2>Prepare a live batch</h2>
       <p>
-        Not needed for the free testnet demo. Only run this if you approve
-        spending real funds. The current split is scaled to 1 USDT plus fees.
-        Use separate AnomaPay receiving addresses you control. Record starting
+        Not needed for the local demo. Only run this if you approve spending
+        real funds. The current split is scaled to 1 USDT plus fees. Use
+        separate AnomaPay receiving addresses you control. Record starting
         balances first.
       </p>
       {roles.map(
@@ -283,7 +283,7 @@ export function Verify({ amounts }: { amounts: number[] }) {
                   : deltas.every(
                         (v, i) =>
                           !amounts[i] ||
-                          (/^0?\.\d{1,4}0*$/.test(v) &&
+                          (/^(?:0?\.\d{1,4}0*|1(?:\.0+)?)$/.test(v) &&
                             Number(v) === amounts[i] / 10000),
                       )
                     ? "All reported deltas match the current split."

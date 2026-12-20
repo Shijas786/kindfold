@@ -44,6 +44,15 @@ export function inspect(
     throw Error("No successful Anoma execution from the BSC adapter.");
   return { hash: receipt.transactionHash, block: receipt.blockNumber, actions };
 }
+export function checkFinality(
+  receipt: Pick<TransactionReceipt, "blockNumber" | "blockHash">,
+  finalized: bigint,
+  canonicalHash: Hex,
+) {
+  if (receipt.blockHash.toLowerCase() !== canonicalHash.toLowerCase())
+    throw Error("Receipt block is no longer canonical. Check again later.");
+  return receipt.blockNumber <= finalized;
+}
 export async function lookup(hash: string) {
   if (!validHash(hash))
     throw Error(
@@ -63,9 +72,15 @@ export async function lookup(hash: string) {
     receipt.transactionHash.toLowerCase() !== hash.toLowerCase()
   )
     throw Error("Wrong chain or transaction.");
+  const evidence = inspect(receipt);
+  const block = await client
+    .getBlock({ blockNumber: receipt.blockNumber })
+    .catch(() => {
+      throw Error("Could not confirm the receipt block. Check again later.");
+    });
   return {
-    ...inspect(receipt),
-    final: receipt.blockNumber <= finalized.number,
+    ...evidence,
+    final: checkFinality(receipt, finalized.number, block.hash),
   };
 }
 export type Evidence = Awaited<ReturnType<typeof lookup>>;

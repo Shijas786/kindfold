@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
+import { checkFinality } from "../src/chain";
 import { initial, digest, Once, split, total } from "../src/fund";
 
 // The browser bindings fetch their own file: URL in Node.
@@ -17,6 +18,12 @@ globalThis.fetch = async (url, opts) =>
 const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
+test("finality requires the canonical block at the receipt height", () => {
+  const receipt = { blockNumber: 100n, blockHash: "0xaaa" } as const;
+  assert.throws(() => checkFinality(receipt, 101n, "0xbbb"), /canonical/);
+  assert.equal(checkFinality(receipt, 99n, "0xaaa"), false);
+  assert.equal(checkFinality(receipt, 100n, "0xAAA"), true);
+});
 test("every cent goes to the clinic or back to a contributor", () => {
   for (let bill = 1; bill <= total; bill++)
     for (const first of [1, 5000, 6023, 9999]) {
