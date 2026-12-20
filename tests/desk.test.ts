@@ -72,6 +72,9 @@ test("funds are unique and use the full contribution amounts, never sample scali
   assert.ok(!matchesAmount("7.510000000000000001", "7.51"));
   assert.ok(matchesAmount(".70", "0.70"));
   assert.ok(matchesAmount("7,51", "7.51"));
+  assert.ok(!matchesAmount("1,000", "1"));
+  assert.ok(!matchesAmount("15,500", "15.50"));
+  assert.ok(matchesAmount("0.0001", "0.0001"));
   assert.ok(!matchesAmount("7,5.1", "7.51"));
   assert.ok(!matchesAmount("7e1", "70"));
 });

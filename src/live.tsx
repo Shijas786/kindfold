@@ -280,8 +280,9 @@ export function Verify({ terms }: { terms?: Terms }) {
               <summary>Reconcile the recipient amounts</summary>
               <p>
                 Enter each recipient’s independently observed net increase,
-                excluding unrelated activity. These checks are self-reported,
-                not on-chain evidence.
+                excluding unrelated activity. Omit thousands separators and use
+                a decimal point for more than two places. These checks are
+                self-reported, not on-chain evidence.
               </p>
               {roles.map(
                 (r, i) =>

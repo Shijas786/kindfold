@@ -116,7 +116,8 @@ export function paymentAmounts(terms: Terms) {
   );
 }
 export function matchesAmount(raw: string, expected: string) {
-  raw = raw.replace(",", ".");
+  // A comma followed by three digits could be a thousands separator.
+  raw = raw.replace(/,(?=\d{1,2}$)/, ".");
   if (!/^(?:\d{1,8}(?:\.\d{0,18})?|\.\d{1,18})$/.test(raw)) return false;
   const normalize = (s: string) => {
     const [whole, fraction = ""] = s.split(".");
