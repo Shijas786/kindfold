@@ -14,8 +14,7 @@ import {
   ShieldCheck,
   PencilLine,
   RotateCcw,
-  Volume2,
-  VolumeX,
+  QrCode,
   WalletMinimal,
   XCircle,
 } from "lucide-react";
@@ -47,7 +46,7 @@ import {
   type Wallet,
   type Provider,
 } from "./wallet";
-import { Modal, chime, CopyValue } from "./common";
+import { Modal, CopyValue } from "./common";
 import { Handoff, Verify } from "./live";
 
 type Sheet =
@@ -195,6 +194,7 @@ function Change({ terms, save }: { terms: Terms; save: (t: Terms) => void }) {
     </>
   );
 }
+const phoneEnabled = !!import.meta.env.VITE_REOWN_PROJECT_ID;
 function WalletPicker({
   wallet,
   set,
@@ -202,78 +202,217 @@ function WalletPicker({
   wallet?: Wallet;
   set: (w?: Wallet) => void;
 }) {
-  const [error, fail] = useState(false),
-    [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const [phone, select] = useState<"WalletConnect" | "Binance Web3 Wallet">();
+  const [uri, display] = useState("");
+  const active = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => active.current?.abort(), []);
   const providers = discover();
-  async function choose(p: Provider) {
+  const binance = providers.find((p) => p.binance);
+  function cancel() {
+    active.current?.abort();
+    select(undefined);
+    display("");
+    fail("");
+    wait(false);
+  }
+  async function choose(provider?: Provider, mode?: typeof phone) {
+    cancel();
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
     wait(true);
-    fail(false);
-    try {
-      set(await connect(p));
-    } catch {
-      fail(true);
-    } finally {
+    select(mode);
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      display("");
       wait(false);
+      fail(
+        "Could not reach WalletConnect. Check your connection or try an extension.",
+      );
+    }, 30000);
+    signal.addEventListener("abort", () => clearTimeout(timeout), {
+      once: true,
+    });
+    try {
+      if (provider) {
+        clearTimeout(timeout);
+        const connected = await connect(provider);
+        if (!signal.aborted) set(connected);
+      } else {
+        const { pair } = await import("./phone");
+        if (signal.aborted) return;
+        const connected = await pair((value) => {
+          clearTimeout(timeout);
+          display(value);
+        }, signal);
+        if (!signal.aborted) set(connected);
+      }
+    } catch {
+      if (!signal.aborted) {
+        display("");
+        fail(
+          "Connection declined or unavailable. Check BSC Testnet support or use the demo signer.",
+        );
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (!signal.aborted) wait(false);
     }
   }
+  const isBinance = phone === "Binance Web3 Wallet";
   const url =
     "https://link.metamask.io/dapp/" + location.host + location.pathname;
   return (
     <>
-      <span className="kicker">Optional · EIP-712</span>
-      <h2>{wallet ? "Connected wallet" : "Connect wallet"}</h2>
-      <p>
-        Sign a demo message on BSC Testnet (97). No transactions, gas, or token
-        approvals. You can also try it without a wallet.
-      </p>
+      <span className="kicker">Optional · BSC Testnet (97)</span>
+      <h2>{wallet ? "Connected wallet" : phone || "Connect wallet"}</h2>
       {wallet ? (
         <>
           <p className="address">
             {wallet.name} · {wallet.account}
           </p>
-          <button className="primary" onClick={() => set()}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              wait(true);
+              try {
+                await wallet.disconnect?.();
+                set();
+              } catch {
+                fail("Could not disconnect. End the session in your wallet.");
+              } finally {
+                wait(false);
+              }
+            }}
+          >
             Disconnect from desk
+          </button>
+        </>
+      ) : phone ? (
+        <>
+          <p>
+            {isBinance
+              ? "Scan with Binance Wallet or open it on this phone. Some versions don’t support BSC Testnet."
+              : "Scan with your phone wallet to connect to this desk. Only approve a connection you started."}
+          </p>
+          {uri ? (
+            <>
+              <div className="pair-code">
+                <QRCodeSVG
+                  value={uri}
+                  size={240}
+                  marginSize={4}
+                  title="WalletConnect pairing code"
+                />
+                <small role="status">
+                  Waiting for your wallet · Keep this QR private
+                </small>
+              </div>
+              <a
+                className="primary"
+                href={
+                  isBinance
+                    ? "bnc://app.binance.com/cedefi/wc?uri=" +
+                      encodeURIComponent(uri)
+                    : uri
+                }
+              >
+                Open {isBinance ? "Binance Wallet" : "wallet app"}{" "}
+                <ArrowUpRight />
+              </a>
+            </>
+          ) : (
+            busy && <p role="status">Preparing secure QR…</p>
+          )}
+          <button className="inline centered" onClick={cancel}>
+            Back to wallets
           </button>
         </>
       ) : (
         <>
-          {providers.map((p, i) => (
+          <p>
+            Sign a demo message only. No transactions, gas or token approvals.
+          </p>
+          {phoneEnabled && (
             <button
-              key={i}
+              className="wallet-choice"
               disabled={busy}
-              className="primary"
-              onClick={() => choose(p)}
+              onClick={() => choose(undefined, "WalletConnect")}
             >
-              {p.name}
-              <ArrowRight />
+              <span className="wallet-mark wc">
+                <QrCode />
+              </span>
+              <span>
+                WalletConnect<small>Scan a QR with your phone</small>
+              </span>
+              <ChevronRight />
             </button>
-          ))}
-          {!providers.length && (
-            <p className="note">
-              No browser wallet detected. Open this page in a wallet browser or
-              scan below.
-            </p>
           )}
-          <div className="share">
-            <QRCodeSVG value={url} size={110} />
-            <div>
-              <b>On your phone</b>
-              <p>Open a fresh desk in the MetaMask browser.</p>
-              <a className="inline" href={url} rel="noreferrer" target="_blank">
-                Open MetaMask <ArrowUpRight />
-              </a>
-            </div>
-          </div>
-          {error && (
-            <p className="error">
-              Connection declined or unavailable. Try again or continue without
-              a wallet.
-            </p>
+          {(binance || phoneEnabled) && (
+            <button
+              className="wallet-choice"
+              disabled={busy}
+              onClick={() =>
+                choose(binance, binance ? undefined : "Binance Web3 Wallet")
+              }
+            >
+              <span className="wallet-mark bn">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 1 5.5 7.5 8 10l4-4 4 4 2.5-2.5zM1 12l2.5-2.5L6 12l-2.5 2.5zM9.5 12l2.5-2.5 2.5 2.5-2.5 2.5zM18 12l2.5-2.5L23 12l-2.5 2.5zM12 23l-6.5-6.5L8 14l4 4 4-4 2.5 2.5z" />
+                </svg>
+              </span>
+              <span>
+                Binance Web3 Wallet
+                <small>
+                  {binance
+                    ? "Detected in this browser"
+                    : "Connect through WalletConnect"}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
           )}
-          <button className="inline centered" onClick={() => set()}>
-            Use demo signer instead
-          </button>
+          {providers
+            .filter((p) => !p.binance)
+            .map((p, i) => (
+              <button
+                className="wallet-choice"
+                key={i}
+                disabled={busy}
+                onClick={() => choose(p)}
+              >
+                <span className="wallet-mark">
+                  <WalletMinimal />
+                </span>
+                <span>
+                  {p.name}
+                  <small>Browser extension</small>
+                </span>
+                <ChevronRight />
+              </button>
+            ))}
+          <a
+            className="inline centered"
+            href={url}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Open a new desk in MetaMask <ArrowUpRight />
+          </a>
         </>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {!wallet && (
+        <button className="inline centered" onClick={() => set()}>
+          Use demo signer instead
+        </button>
       )}
     </>
   );
@@ -320,7 +459,6 @@ function App() {
   const [sheet, open] = useState<Sheet>();
   const [terms, setTerms] = useState(initial);
   const [previous, store] = useState<SignedBill>();
-  const [sound, toggle] = useState(true);
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, wait] = useState(false);
   const [notice, say] = useState("");
@@ -336,17 +474,18 @@ function App() {
   }, []);
   useEffect(() => {
     if (!wallet) return;
-    const reset = () => setWallet(undefined);
+    const reset = () => {
+      setWallet(undefined);
+      void wallet.disconnect?.().catch(() => {});
+    };
+    const disconnected = () => setWallet(undefined);
     wallet.provider.on("accountsChanged", reset);
-    wallet.provider.on("disconnect", reset);
+    wallet.provider.on("disconnect", disconnected);
     return () => {
       wallet.provider.removeListener("accountsChanged", reset);
-      wallet.provider.removeListener("disconnect", reset);
+      wallet.provider.removeListener("disconnect", disconnected);
     };
   }, [wallet]);
-  const play = (notes: number[]) => {
-    if (sound) chime(notes);
-  };
   function present(next?: Sheet) {
     if (!busy) {
       say("");
@@ -358,7 +497,6 @@ function App() {
     store(current);
     setTerms(next);
     present();
-    play([392, 523]);
   }
   function stale() {
     if (!desk) return;
@@ -368,7 +506,6 @@ function App() {
       desk.check(old, terms, digest(old.bill));
     } catch (e) {
       reject((e as Error).message);
-      play([294, 220]);
     }
   }
   async function approve() {
@@ -384,7 +521,6 @@ function App() {
       );
       complete(settled);
       open(undefined);
-      play([392, 523, 659, 784]);
     } catch {
       say(
         wallet
@@ -412,7 +548,6 @@ function App() {
       }) === result
     ) {
       say("Already processed. Same action, no duplicate outputs.");
-      play([440, 330]);
     }
   }
   if (fragment.startsWith("receipt="))
@@ -454,16 +589,6 @@ function App() {
             <button onClick={() => present("verify")}>Verify on BSC</button>
           </nav>
           <div className="actions">
-            <button
-              className="icon"
-              aria-label={sound ? "Mute sound" : "Enable sound"}
-              onClick={() => {
-                if (!sound) chime([523, 659]);
-                toggle(!sound);
-              }}
-            >
-              {sound ? <Volume2 /> : <VolumeX />}
-            </button>
             <button className="wallet" onClick={() => present("wallet")}>
               <WalletMinimal />
               {wallet ? short(wallet.account) : "Connect wallet"}
@@ -494,19 +619,7 @@ function App() {
           </div>
         </section>
         <section id="fund" className={"paper " + (result ? "done" : "")}>
-          <div className="between">
-            <span className="kicker">Case {caseId}</span>
-            <span className="pill">
-              {result ? (
-                <>
-                  <CheckCircle2 />
-                  Demo complete
-                </>
-              ) : (
-                <>Interactive demo</>
-              )}
-            </span>
-          </div>
+          <span className="kicker">Case {caseId}</span>
           <h2>Maple Care Fund</h2>
           <div className="figures">
             <div>
@@ -613,7 +726,6 @@ function App() {
                 disabled={!current}
                 onClick={() => {
                   present("review");
-                  play([523, 659]);
                 }}
               >
                 {broken

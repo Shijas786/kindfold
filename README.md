@@ -8,7 +8,7 @@ Private medical aid that returns the rest. Supporters raise $100 for a $100 esti
 - Each clinic revision is signed. Old revisions, changed recipients, unapproved digests and repeat settlement are rejected.
 - The AnomaPay SDK builds one authorized action from two inputs with an output for each payee. The app verifies every authorization signature against the action root.
 - Each recipient gets a signed receipt with a QR link and output commitment. The public view lists only opaque commitments.
-- Optional wallet approval signs an EIP-712 message on BSC testnet (97). It sends no transaction, uses no gas and grants no token approval.
+- Optional wallet approval signs an EIP-712 message on BSC testnet (97). It sends no transaction, uses no gas and grants no token approval. Choose a browser extension, Binance Web3 Wallet or a WalletConnect QR through Reown AppKit. Only scan your own pairing code. Some Binance versions do not support testnet: use another testnet wallet or the demo signer instead.
 - Verify on BSC reads an AnomaPay adapter transaction, checks finality and matches a receipt commitment.
 
 The fund desk is a local simulation. Its resources use public fixture keys, are never broadcast and must never receive funds. The live payout screen is an optional AnomaPay Business handoff with real USDT on BSC mainnet; use it only with explicit approval.
@@ -16,6 +16,8 @@ The fund desk is a local simulation. Its resources use public fixture keys, are 
 ## Run
 
 Node.js 22 or later is required.
+
+For phone pairing, set `VITE_REOWN_PROJECT_ID` to your public [Reown project ID](https://dashboard.reown.com/) before starting Vite or building. Pages reads it from the repository Actions variable. Without it, the local signer and browser extensions still work. No private key belongs in a Vite variable.
 
 ```sh
 npm install
