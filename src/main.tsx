@@ -4,12 +4,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   ArrowUpLeft,
-  Check,
   CheckCircle2,
   ChevronRight,
-  FileCheck2,
-  HandHeart,
-  Hospital,
   LockKeyhole,
   ShieldCheck,
   PencilLine,
@@ -26,17 +22,13 @@ import "./style.css";
 import art from "./dove.webp";
 import heart from "../heart.svg";
 import {
-  caseId,
   roles,
-  total,
   money,
   short,
-  split,
   digest,
   initial,
-  Once,
   type Terms,
-  type SignedBill,
+  type Fund,
 } from "./fund";
 import { openDesk, type Desk, type Receipt, type Result } from "./anoma";
 import {
@@ -47,17 +39,11 @@ import {
   type Provider,
 } from "./wallet";
 import { Modal, CopyValue } from "./common";
+import { Create, Revise, Progress, Breakdown } from "./forms";
 import { Handoff, Verify } from "./live";
 
 type Sheet =
-  | "wallet"
-  | "edit"
-  | "review"
-  | "receipt"
-  | "privacy"
-  | "verify"
-  | "handoff"
-  | "public";
+  "reset" | "wallet" | "receipt" | "privacy" | "verify" | "handoff" | "public";
 const sdk = openDesk();
 const home = location.origin + location.pathname;
 const fragment = location.hash.slice(1);
@@ -106,7 +92,7 @@ function ReceiptCard({
         <div className="share">
           <QRCodeSVG size={144} value={url} level="L" />
           <div>
-            <b>Share this receipt</b>
+            <b>Share statement</b>
             <p>
               Anyone with the link can see this amount. No other payout is
               included.
@@ -116,8 +102,8 @@ function ReceiptCard({
         </div>
       )}
       <p className="note">
-        A local AnomaPay resource, not proof of payment. The demo uses public
-        test identities. No funds moved.
+        Local draft signed with public test keys. It is not proof of identity or
+        payment.
       </p>
     </div>
   );
@@ -137,63 +123,6 @@ function Reader({ desk }: { desk: Desk }) {
   }
 }
 
-function Change({ terms, save }: { terms: Terms; save: (t: Terms) => void }) {
-  const [draft, set] = useState(terms);
-  const amounts = split(draft);
-  return (
-    <>
-      <span className="kicker">Demo clinic · New revision</span>
-      <h2>Change the bill</h2>
-      <p>
-        Try another final cost or contribution ratio. Each supporter gets the
-        same proportion of the savings as they put in.
-      </p>
-      <label className="field">
-        <span className="between">
-          Final clinic bill <b>{money(draft.bill)}</b>
-        </span>
-        <input
-          aria-label="Final clinic bill in dollars"
-          type="range"
-          min="1"
-          max="100"
-          value={draft.bill / 100}
-          onChange={(e) => set({ ...draft, bill: +e.target.value * 100 })}
-        />
-      </label>
-      <label className="field">
-        <span className="between">
-          Contributions · A / B{" "}
-          <b>
-            {money(draft.first)} / {money(total - draft.first)}
-          </b>
-        </span>
-        <input
-          aria-label="Supporter A contribution in dollars"
-          type="range"
-          min="1"
-          max="99"
-          value={draft.first / 100}
-          onChange={(e) => set({ ...draft, first: +e.target.value * 100 })}
-        />
-      </label>
-      <div className="panel">
-        {roles.map((r, i) => (
-          <span className="between" key={r}>
-            {r}
-            <b>{money(amounts[i])}</b>
-          </span>
-        ))}
-      </div>
-      <button
-        className="primary"
-        onClick={() => save({ ...draft, revision: terms.revision + 1 })}
-      >
-        Sign revision {terms.revision + 1} as demo clinic <FileCheck2 />
-      </button>
-    </>
-  );
-}
 const phoneEnabled = !!import.meta.env.VITE_REOWN_PROJECT_ID;
 function WalletPicker({
   wallet,
@@ -435,13 +364,13 @@ function Privacy() {
       <h2>Who sees what?</h2>
       <p>
         <b>The fund administrator</b> controls the funds and knows the split.
-        Kindfold checks a signed bill, not medical necessity. The administrator
-        can still act outside the app.
+        You enter the bill. Kindfold checks the split, not clinic identity or
+        medical necessity. If you sign, your wallet sees the split amounts.
       </p>
       <p>
-        <b>Each recipient</b> gets one receipt, without a donor list. Anyone
-        with the link can read that receipt. Demo signatures use public
-        fixtures.
+        <b>Each recipient</b> can receive a draft statement without a donor
+        list. Anyone with the link can read its amount. Draft signatures use
+        public test keys.
       </p>
       <p>
         <b>The public</b> sees commitments, not private transfer amounts.
@@ -468,18 +397,24 @@ function App() {
   const [desk, ready] = useState<Desk>();
   const [broken, breakSdk] = useState(false);
   const [sheet, open] = useState<Sheet>();
-  const [terms, setTerms] = useState(initial);
-  const [previous, store] = useState<SignedBill>();
+  const [fund, setFund] = useState<Fund>();
+  const [editing, edit] = useState(false);
+  const [creating, create] = useState(true);
+  const [previous, store] = useState<Terms>();
+  const [signedBy, sign] = useState<string>();
+  const [payees, setPayees] = useState(["", "", ""]);
+  const terms = fund?.terms;
+  const sample = terms?.caseId === initial.caseId;
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, wait] = useState(false);
   const [notice, say] = useState("");
   const [refusal, reject] = useState("");
   const [result, complete] = useState<Result>();
   const [receipt, show] = useState<Receipt>();
-  const guard = useRef(new Once<Result>());
-  const amounts = split(terms);
-  const contributions = [terms.first, total - terms.first];
-  const current = useMemo(() => desk?.issue(terms), [desk, terms]);
+  const current = useMemo(
+    () => (desk && terms ? desk.issue(terms) : undefined),
+    [desk, terms],
+  );
   useEffect(() => {
     sdk.then(ready).catch(() => breakSdk(true));
   }, []);
@@ -505,39 +440,53 @@ function App() {
       open(next);
     }
   }
+  function start(next: Fund) {
+    setFund(next);
+    create(false);
+    edit(next.terms.revision === 1);
+    store(
+      next.terms.revision === 1
+        ? undefined
+        : { ...next.terms, bill: next.terms.total, revision: 1 },
+    );
+    present();
+  }
   function change(next: Terms) {
-    store(current);
-    setTerms(next);
+    if (!fund || result) return;
+    store(fund.terms);
+    setFund({ ...fund, terms: next });
+    edit(false);
     present();
   }
   function stale() {
-    if (!desk) return;
-    const old =
-      previous ?? desk.issue({ ...initial, bill: total, revision: 1 });
+    if (!desk || !terms || !previous) return;
+    const old = desk.issue(previous);
     try {
       desk.check(old, terms, digest(old.bill));
     } catch (e) {
       reject((e as Error).message);
     }
   }
-  async function approve() {
-    if (!desk || !current || busy) return;
+  async function approve(withWallet: boolean) {
+    if (!desk || !current || !terms || busy || result) return;
+    const signer = withWallet ? wallet : undefined;
+    if (withWallet && !signer) return;
     wait(true);
     say("");
     try {
-      const consent = wallet
-        ? await signApproval(wallet, current.bill)
+      const consent = signer
+        ? await signApproval(signer, current.bill)
         : digest(current.bill);
-      const settled = guard.current.run(() =>
-        desk.settle(current, terms, consent),
-      );
-      complete(settled);
+      const draft = desk.settle(current, terms, consent);
+      draft.receipts.forEach(desk.verifyReceipt);
+      sign(signer?.account);
+      complete(draft);
       open("handoff");
     } catch {
       say(
-        wallet
-          ? "Wallet approval or verification failed. Nothing moved."
-          : "Could not authorize the action. Nothing moved.",
+        signer
+          ? "Wallet signature or draft verification failed. Nothing moved."
+          : "Could not check the draft. Nothing moved.",
       );
     } finally {
       wait(false);
@@ -550,18 +499,6 @@ function App() {
       present("receipt");
     } catch {
       say("Receipt signature failed.");
-    }
-  }
-  function retry() {
-    if (
-      result &&
-      guard.current.run(() => {
-        throw Error();
-      }) === result
-    ) {
-      say(
-        "This draft is already prepared. No new outputs created. Check any payments separately in AnomaPay.",
-      );
     }
   }
   if (fragment.startsWith("receipt="))
@@ -599,12 +536,7 @@ function App() {
             >
               Fund desk
             </button>
-            <button
-              onClick={() => present(result ? "handoff" : "review")}
-              disabled={!current}
-            >
-              Live payout
-            </button>
+            <button onClick={() => present("privacy")}>Privacy</button>
             <button onClick={() => present("verify")}>Verify on BSC</button>
           </nav>
           <div className="actions">
@@ -627,8 +559,8 @@ function App() {
             <em>Return the rest.</em>
           </h1>
           <p>
-            When the bill drops, pay the clinic and refund each supporter in one
-            private split.
+            When the bill drops, calculate each supporter’s refund and prepare
+            one private payout in AnomaPay.
           </p>
           <div className="art">
             <img
@@ -638,128 +570,163 @@ function App() {
           </div>
         </section>
         <section id="fund" className={"paper " + (result ? "done" : "")}>
-          <span className="kicker">Case {caseId}</span>
-          <h2>Maple Care Fund</h2>
-          <div className="figures">
-            <div>
-              Raised<strong>$100</strong>
-            </div>
-            <ArrowRight className="flow" />
-            <div>
-              Final bill
-              <strong>
-                {money(terms.bill)}
-                {!result && (
-                  <button
-                    className="edit"
-                    aria-label="Edit final bill"
-                    onClick={() => present("edit")}
-                  >
-                    <PencilLine />
-                  </button>
-                )}
-              </strong>
-            </div>
-            <div>
-              To return<strong>{money(total - terms.bill)}</strong>
-            </div>
-          </div>
-          <div className="bar" aria-label="Share of funds">
-            {amounts.map((a, i) => (
-              <span key={i} style={{ width: a / 100 + "%" }} />
-            ))}
-          </div>
-          {result && (
-            <div className="proof" role="status">
-              <ShieldCheck />
-              <span>
-                <b>AnomaPay draft verified</b>
-                <small>
-                  {result.inputs} inputs · {result.receipts.length} matched
-                  outputs · Not broadcast
-                </small>
-              </span>
-            </div>
-          )}
-          <div className="between sub">
-            <span>{result ? "Individual statements" : "Payout split"}</span>
-            {result ? (
-              <span>Open to share</span>
-            ) : (
-              <button className="inline" onClick={() => present("edit")}>
-                Edit split <PencilLine />
-              </button>
-            )}
-          </div>
-          <div className="outputs">
-            {roles.map((role, i) => {
-              const item = result?.receipts.find((r) => r.line.index === i);
-              return (
-                <button
-                  className="row"
-                  key={role}
-                  onClick={() => (item ? view(item) : present("edit"))}
-                  disabled={!!result && !item}
-                >
-                  <span className="tile">
-                    {!i ? <Hospital /> : <HandHeart />}
-                  </span>
-                  <span>
-                    {role}
-                    <small>
-                      {!i
-                        ? "Revised bill"
-                        : "Refund on " + money(contributions[i - 1])}
-                    </small>
-                  </span>
-                  <b>{money(amounts[i])}</b>
-                  {item && <ChevronRight />}
-                </button>
-              );
-            })}
-          </div>
-          {result ? (
-            <>
-              <div className="between panel">
-                <span>
-                  Action <code>{short(result.root)}</code>
-                </span>
-                <button className="inline" onClick={() => present("public")}>
-                  Public view <ArrowRight />
-                </button>
-              </div>
-              <button className="primary" onClick={() => present("handoff")}>
-                Prepare live batch <ArrowRight />
-              </button>
-              <div className="between">
-                <button className="inline" onClick={retry}>
-                  <RotateCcw />
-                  Reopen draft status
-                </button>
-                <a className="inline" href={home}>
-                  New split <ArrowRight />
-                </a>
-              </div>
-            </>
+          {creating || !fund || !terms ? (
+            <Create start={start} previous={fund} />
+          ) : editing ? (
+            <Revise
+              fund={fund}
+              save={change}
+              back={() => {
+                if (terms.revision === 1) create(true);
+                else edit(false);
+              }}
+            />
           ) : (
             <>
-              <button
-                className="primary"
-                disabled={!current}
-                onClick={() => {
-                  present("review");
-                }}
-              >
-                {broken
-                  ? "SDK unavailable · Reload"
-                  : current
-                    ? "Review split"
-                    : "Starting AnomaPay…"}
-                <ArrowRight />
-              </button>
-              <p className="note center">
-                Real USDT moves only in AnomaPay Business
-              </p>
+              <Progress step={result ? 4 : 3} />
+              <span className="kicker fund-name">
+                {sample ? "Sample · " : ""}
+                {fund.name} · v{terms.revision}
+              </span>
+              <h2>{result ? "Payout plan" : "Review refunds"}</h2>
+              {!result && (
+                <div className="between sub">
+                  <span>{terms.caseId}</span>
+                  <button
+                    className="inline"
+                    onClick={() => {
+                      present();
+                      edit(true);
+                    }}
+                    disabled={busy}
+                  >
+                    Revise bill <PencilLine />
+                  </button>
+                </div>
+              )}
+              <Breakdown terms={terms} />
+              {result ? (
+                <>
+                  <div className="proof" role="status">
+                    <ShieldCheck />
+                    <span>
+                      <b>AnomaPay draft verified</b>
+                      <small>
+                        {result.inputs} inputs · {result.receipts.length}{" "}
+                        outputs · Not broadcast
+                      </small>
+                      {signedBy && (
+                        <small>Summary signed by {short(signedBy)}</small>
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    className="primary"
+                    onClick={() => present("handoff")}
+                  >
+                    Pay in AnomaPay <ArrowRight />
+                  </button>
+                  <button
+                    className="inline centered"
+                    onClick={() => present("verify")}
+                  >
+                    Verify on BSC <ShieldCheck />
+                  </button>
+                  <details>
+                    <summary>Draft statements and commitments</summary>
+                    {result.receipts.map((r) => (
+                      <button
+                        key={r.line.index}
+                        className="row"
+                        onClick={() => view(r)}
+                      >
+                        {roles[r.line.index]} <b>{money(r.line.cents)}</b>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                    <button
+                      className="inline"
+                      onClick={() => present("public")}
+                    >
+                      View draft commitments <ArrowRight />
+                    </button>
+                  </details>
+                  <p className="note">
+                    Check your history before paying. This desk cannot detect
+                    repeat payments in AnomaPay.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="note">
+                    {sample
+                      ? "The sample alone scales this split to a separate 1 USDT batch."
+                      : "The full split will be prepared in USDT."}{" "}
+                    Fees are separate. Only AnomaPay Business can send funds.
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={busy || !current}
+                    onClick={() => approve(false)}
+                  >
+                    {broken
+                      ? "SDK unavailable · Reload"
+                      : busy
+                        ? "Checking summary…"
+                        : !current
+                          ? "Starting AnomaPay…"
+                          : "Prepare payment"}{" "}
+                    <ArrowRight />
+                  </button>
+                  <button
+                    className="inline centered"
+                    disabled={busy || !current}
+                    onClick={() => (wallet ? approve(true) : present("wallet"))}
+                  >
+                    <WalletMinimal />
+                    {wallet
+                      ? "Sign summary & prepare"
+                      : "Optional: connect to sign"}
+                  </button>
+                  {wallet && (
+                    <p className="note center">
+                      BNB Chain · Split amounts visible to wallet · No gas
+                    </p>
+                  )}
+                  {previous && (
+                    <details>
+                      <summary>Revision history</summary>
+                      <p className="note">
+                        v{previous.revision} · {money(previous.bill)} replaced
+                        by v{terms.revision} · {money(terms.bill)}
+                      </p>
+                      <button
+                        disabled={busy}
+                        className="inline"
+                        onClick={stale}
+                      >
+                        <RotateCcw /> Check previous bill
+                      </button>
+                      {refusal && (
+                        <p className="error inline" role="status">
+                          <XCircle />
+                          {refusal}
+                        </p>
+                      )}
+                    </details>
+                  )}
+                </>
+              )}
+              <div className="between reset">
+                <span className="note">Reload clears this fund</span>
+                <button
+                  className="inline"
+                  disabled={busy}
+                  onClick={() => present("reset")}
+                >
+                  New fund <ArrowRight />
+                </button>
+              </div>
             </>
           )}
           {notice && !sheet && (
@@ -787,7 +754,21 @@ function App() {
       </footer>
       {sheet && (
         <Modal key={sheet} label={sheet} close={() => present()}>
-          {sheet === "edit" && <Change terms={terms} save={change} />}
+          {sheet === "reset" && (
+            <>
+              <h2>Start a new fund?</h2>
+              <p>
+                This clears the current plan and statements. It cannot cancel a
+                payment in AnomaPay.
+              </p>
+              <a className="primary" href={home}>
+                Clear & start again <ArrowRight />
+              </a>
+              <button className="inline centered" onClick={() => present()}>
+                Keep this fund
+              </button>
+            </>
+          )}
           {sheet === "privacy" && <Privacy />}
           {sheet === "public" && result && (
             <>
@@ -832,74 +813,18 @@ function App() {
               }}
             />
           )}
-          {sheet === "verify" && <Verify amounts={amounts} />}
-          {sheet === "handoff" && (
+          {sheet === "verify" && <Verify terms={result ? terms : undefined} />}
+          {sheet === "handoff" && terms && result && (
             <Handoff
-              amounts={amounts}
+              terms={terms}
+              payees={payees}
+              set={setPayees}
               demo={desk?.fixtures ?? []}
               verify={() => present("verify")}
             />
           )}
           {sheet === "receipt" && receipt && (
             <ReceiptCard receipt={receipt} share />
-          )}
-          {sheet === "review" && current && (
-            <>
-              <span className="kicker">
-                {caseId} · Revision {terms.revision}
-              </span>
-              <h2>Review the split</h2>
-              <div className="inline positive">
-                <ShieldCheck />
-                Demo clinic signed this revision
-              </div>
-              <div className="panel">
-                {roles.map((r, i) => (
-                  <span className="between" key={r}>
-                    {r}
-                    <b>{money(amounts[i])}</b>
-                  </span>
-                ))}
-                <hr />
-                <span className="between">
-                  Total <b>100 USDT</b>
-                </span>
-              </div>
-              <p>
-                Check the $100 split locally. For a live transfer, the next step
-                scales it to 1 USDT plus fees on BNB Smart Chain. Only AnomaPay
-                Business can send it.
-              </p>
-              <button disabled={busy} className="inline" onClick={stale}>
-                <RotateCcw />
-                Try previous bill ·{" "}
-                {previous ? money(previous.bill.outputs[0].cents) : "$100"}
-              </button>
-              {refusal && (
-                <p className="error inline" role="status">
-                  <XCircle />
-                  {refusal}
-                </p>
-              )}
-              {notice && (
-                <p className="error" role="alert">
-                  {notice}
-                </p>
-              )}
-              <button className="primary" disabled={busy} onClick={approve}>
-                {busy
-                  ? "Checking approval…"
-                  : wallet
-                    ? "Sign split summary"
-                    : "Prepare split"}
-                <Check />
-              </button>
-              <p className="note center">
-                {wallet
-                  ? "BNB Chain message · " + short(wallet.account) + " · No gas"
-                  : "No wallet needed · No payment yet"}
-              </p>
-            </>
           )}
         </Modal>
       )}
