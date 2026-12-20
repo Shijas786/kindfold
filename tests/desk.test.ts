@@ -71,6 +71,8 @@ test("funds are unique and use the full contribution amounts, never sample scali
   assert.ok(matchesAmount("7.510000000000000000", "7.51"));
   assert.ok(!matchesAmount("7.510000000000000001", "7.51"));
   assert.ok(matchesAmount(".70", "0.70"));
+  assert.ok(matchesAmount("7,51", "7.51"));
+  assert.ok(!matchesAmount("7,5.1", "7.51"));
   assert.ok(!matchesAmount("7e1", "70"));
 });
 test("invalid funding amounts cannot be rounded into a payment", () => {
@@ -86,6 +88,10 @@ test("invalid funding amounts cannot be rounded into a payment", () => {
   ])
     assert.equal(parseCents(value), undefined);
   assert.equal(parseCents(".01"), 1);
+  assert.equal(parseCents("15,01"), 1501);
+  assert.equal(parseCents(",5"), 50);
+  assert.equal(parseCents("1,000"), undefined);
+  assert.equal(parseCents("1.2,3"), undefined);
   assert.equal(parseCents("123.45"), 12345);
   assert.equal(parseCents("1000000"), limit);
   for (const pair of [

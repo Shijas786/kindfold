@@ -18,6 +18,7 @@ export const initial: Terms = {
 };
 export const limit = 100_000_000;
 export function parseCents(text: string) {
+  text = text.replace(",", ".");
   if (!/^(?:\d{1,7}(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) return;
   const [whole, fraction = ""] = text.split(".");
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
@@ -115,6 +116,7 @@ export function paymentAmounts(terms: Terms) {
   );
 }
 export function matchesAmount(raw: string, expected: string) {
+  raw = raw.replace(",", ".");
   if (!/^(?:\d{1,8}(?:\.\d{0,18})?|\.\d{1,18})$/.test(raw)) return false;
   const normalize = (s: string) => {
     const [whole, fraction = ""] = s.split(".");
