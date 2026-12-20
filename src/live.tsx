@@ -6,19 +6,36 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { isValidPayAddress } from "@anomaorg/anoma-app-sdk";
-import { roles, short, scaled } from "./fund";
+import {
+  roles,
+  short,
+  initial,
+  split,
+  type Terms,
+  paymentAmounts,
+  matchesAmount,
+  amount,
+} from "./fund";
+import { Progress } from "./forms";
 import { lookup, sample, validHash, type Evidence } from "./chain";
 import { CopyValue } from "./common";
 export function Handoff({
-  amounts,
+  terms,
+  payees,
+  set,
   demo,
   verify,
 }: {
-  amounts: number[];
+  terms: Terms;
+  payees: string[];
+  set: (payees: string[]) => void;
   demo: string[];
   verify: () => void;
 }) {
-  const [payees, set] = useState(["", "", ""]);
+  const amounts = split(terms);
+  const payments = paymentAmounts(terms);
+  const isSample = terms.caseId === initial.caseId;
+  const total = isSample ? "1" : amount(terms.total);
   const [locked, lock] = useState(false);
   const valid = payees.map(
     (address, i) =>
@@ -29,12 +46,14 @@ export function Handoff({
   );
   return (
     <>
-      <span className="kicker">Optional · BSC mainnet · Real USDT</span>
-      <h2>Prepare a live batch</h2>
+      <span className="kicker">BSC mainnet · Real USDT</span>
+      <h2>{locked ? "Review batch" : "Pay in AnomaPay"}</h2>
       <p>
-        The $100 draft stays here. This separate payment uses 1 USDT plus fees.
-        Enter distinct AnomaPay addresses you control and record their starting
-        balances.
+        {isSample ? "The sample is scaled to " : "This plan pays "}
+        <b>{total} USDT plus fees</b>.{" "}
+        {locked
+          ? "Only proceed if you authorize this spend."
+          : "Enter a distinct AnomaPay address for every recipient. Confirm each one privately."}
       </p>
       {roles.map(
         (role, i) =>
@@ -42,7 +61,7 @@ export function Handoff({
             <div className="field" key={role}>
               <span className="between">
                 {role}
-                <b>{scaled(amounts[i])} USDT</b>
+                <b>{payments[i]} USDT</b>
               </span>
               {locked ? (
                 <span className="between address">
@@ -70,7 +89,7 @@ export function Handoff({
                     <small className={valid[i] ? "positive" : "error"}>
                       {valid[i]
                         ? "Address checksum valid"
-                        : "Use a distinct, valid non-demo address."}
+                        : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
                     </small>
                   )}
                 </>
@@ -103,7 +122,7 @@ export function Handoff({
               Edit plan
             </button>
             <button className="inline" onClick={verify}>
-              Check transaction <ArrowRight />
+              Verify on BSC <ArrowRight />
             </button>
           </div>
         </>
@@ -118,14 +137,16 @@ export function Handoff({
             disabled={!valid.every(Boolean) || !demo.length}
             onClick={() => lock(true)}
           >
-            Review 1 USDT batch <ArrowRight />
+            Review {total} USDT batch <ArrowRight />
           </button>
         </>
       )}
     </>
   );
 }
-export function Verify({ amounts }: { amounts: number[] }) {
+export function Verify({ terms }: { terms?: Terms }) {
+  const payments = terms && paymentAmounts(terms);
+  const amounts = terms && split(terms);
   const [hash, setHash] = useState("");
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
@@ -150,8 +171,12 @@ export function Verify({ amounts }: { amounts: number[] }) {
   const example = proof?.hash.toLowerCase() === sample;
   return (
     <>
-      <span className="kicker">BNB Smart Chain · Read only</span>
-      <h2>Check a transfer</h2>
+      {terms ? (
+        <Progress step={5} />
+      ) : (
+        <span className="kicker">BNB Smart Chain · Read only</span>
+      )}
+      <h2>Verify on BSC</h2>
       <p>
         Check a public hash against the Anoma protocol adapter. Only the
         transaction hash goes to the BSC node.
@@ -250,9 +275,9 @@ export function Verify({ amounts }: { amounts: number[] }) {
               </p>
             )}
           </details>
-          {!example && (
+          {!example && amounts && payments && (
             <details>
-              <summary>Reconcile the 1 USDT batch</summary>
+              <summary>Reconcile the recipient amounts</summary>
               <p>
                 Enter each recipient’s independently observed net increase,
                 excluding unrelated activity. These checks are self-reported,
@@ -262,7 +287,7 @@ export function Verify({ amounts }: { amounts: number[] }) {
                 (r, i) =>
                   amounts[i] > 0 && (
                     <label key={r} className="field">
-                      {r} · USDT
+                      {r} · expected {payments[i]} USDT
                       <input
                         inputMode="decimal"
                         value={deltas[i]}
@@ -284,10 +309,7 @@ export function Verify({ amounts }: { amounts: number[] }) {
                 )
                   ? "No finalized action with enough outputs."
                   : deltas.every(
-                        (v, i) =>
-                          !amounts[i] ||
-                          (/^(?:0?\.\d{1,4}0*|1(?:\.0+)?)$/.test(v) &&
-                            Number(v) === amounts[i] / 10000),
+                        (v, i) => !amounts[i] || matchesAmount(v, payments[i]),
                       )
                     ? "All reported deltas match the current split."
                     : "Waiting for matching deltas."}

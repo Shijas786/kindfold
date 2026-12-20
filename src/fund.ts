@@ -1,16 +1,48 @@
 import { keccak256, stringToHex, type Hex } from "viem";
 
 export const roles = ["Clinic", "Supporter A", "Supporter B"] as const;
-export const total = 10000;
-// The live handoff scales 10,000 example cents to exactly one USDT.
-export const scaled = (cents: number) =>
-  (cents / total).toFixed(4).replace(/(\.\d\d)0+$/, "$1");
-export const caseId = "KF-042";
-export type Terms = { bill: number; first: number; revision: number };
-export const initial: Terms = { bill: 7000, first: 6000, revision: 2 };
-export function split({ bill, first, revision }: Terms) {
+export type Terms = {
+  caseId: string;
+  total: number;
+  bill: number;
+  first: number;
+  revision: number;
+};
+export type Fund = { name: string; terms: Terms };
+export const initial: Terms = {
+  caseId: "KF-042",
+  total: 10000,
+  bill: 7000,
+  first: 6000,
+  revision: 2,
+};
+export const limit = 100_000_000;
+export function parseCents(text: string) {
+  if (!/^(?:\d{1,7}(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) return;
+  const [whole, fraction = ""] = text.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (cents > 0 && cents <= limit) return cents;
+}
+export function createFund(label: string, first: number, second: number): Fund {
+  const name = label.trim();
+  if (!name || name.length > 42) throw Error("Enter a short fund name");
+  const total = first + second;
+  const terms = {
+    caseId:
+      "KF-" +
+      crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase(),
+    total,
+    first,
+    bill: total,
+    revision: 1,
+  };
+  split(terms);
+  return { name, terms };
+}
+export function split({ total, bill, first, revision }: Terms) {
   if (
-    ![bill, first, revision].every(Number.isSafeInteger) ||
+    ![total, bill, first, revision].every(Number.isSafeInteger) ||
+    total > limit ||
     bill < 1 ||
     bill > total ||
     first <= 0 ||
@@ -20,7 +52,10 @@ export function split({ bill, first, revision }: Terms) {
     throw Error("Invalid bill or contributions");
   const change = total - bill;
   // Largest remainder for two supporters. Exact ties go to A.
-  const a = Math.floor((change * first + total / 2) / total);
+  const a = Number(
+    (BigInt(change) * BigInt(first) + BigInt(Math.floor(total / 2))) /
+      BigInt(total),
+  );
   return [bill, a, change - a];
 }
 
@@ -33,11 +68,11 @@ export function makeBill(terms: Terms, addresses: string[]) {
   )
     throw Error("Recipients must be distinct");
   return {
-    caseId,
+    caseId: terms.caseId,
     chain: 56,
     asset: "USDT",
     revision: terms.revision,
-    contributions: [terms.first, total - terms.first],
+    contributions: [terms.first, terms.total - terms.first],
     outputs: roles.map((role, i) => ({
       role,
       address: addresses[i],
@@ -68,6 +103,23 @@ export class Once<T> {
     return this.value;
   }
 }
-export const money = (cents: number) =>
-  "$" + (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+export const amount = (cents: number) =>
+  (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+export const money = (cents: number) => "$" + amount(cents);
+export function paymentAmounts(terms: Terms) {
+  const sample = terms.caseId === initial.caseId;
+  return split(terms).map((cents) =>
+    sample
+      ? (cents / initial.total).toFixed(4).replace(/(\.\d\d)0+$/, "$1")
+      : amount(cents),
+  );
+}
+export function matchesAmount(raw: string, expected: string) {
+  if (!/^(?:\d{1,8}(?:\.\d{0,18})?|\.\d{1,18})$/.test(raw)) return false;
+  const normalize = (s: string) => {
+    const [whole, fraction = ""] = s.split(".");
+    return Number(whole) + "." + fraction.padEnd(18, "0");
+  };
+  return normalize(raw) === normalize(expected);
+}
 export const short = (id: string) => id.slice(0, 8) + "…" + id.slice(-6);

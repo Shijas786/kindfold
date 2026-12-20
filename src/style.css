@@ -73,8 +73,6 @@ nav,
 .primary,
 .brand,
 .kicker,
-.edit,
-.figures,
 .row,
 .share {
   display: flex;
@@ -140,8 +138,7 @@ nav .active:after {
   border-radius: 50%;
 }
 .icon:hover,
-.edit:hover,
-.row:not(:disabled):hover {
+button.row:not(:disabled):hover {
   background: #eff3e6;
 }
 .wallet {
@@ -187,7 +184,6 @@ nav .active:after {
 }
 h1,
 h2,
-.figures strong,
 .display {
   font:
     400 clamp(75px, 7.95vw, 110px)/0.96 "Instrument Serif",
@@ -306,46 +302,7 @@ h2 {
   letter-spacing: -0.035em;
   margin: 11px 0 24px;
 }
-.figures {
-  position: relative;
-  justify-content: space-between;
-  border-top: 1px dashed #cdd4c8;
-  padding-top: 23px;
-  font-size: 14px;
-  color: var(--sage);
-}
-.figures strong {
-  margin-top: 5px;
-  display: flex;
-  align-items: center;
-  font-size: clamp(37px, 3.6vw, 49px);
-  font-variant-numeric: lining-nums;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-  gap: 8px;
-}
-.figures > div:last-child {
-  text-align: right;
-}
-.figures > div:last-child strong {
-  color: #197150;
-  justify-content: flex-end;
-}
-.flow {
-  margin: 22px 0 0 -5%;
-  color: #849084;
-  width: 22px;
-  height: 22px;
-}
-.edit {
-  justify-content: center;
-  border-radius: 50%;
-  height: 30px;
-  width: 30px;
-  background: #eef3e7;
-  color: var(--green);
-}
-.edit svg,
+
 .sub svg,
 .inline svg {
   width: 16px;
@@ -412,7 +369,7 @@ a.inline:hover,
 .row + .row {
   border-top: 1px solid #edede3;
 }
-.row:not(:disabled):hover {
+button.row:not(:disabled):hover {
   border-radius: 6px;
   transform: translateX(2px);
 }
@@ -680,17 +637,12 @@ input {
   margin: 8px 0 0;
   accent-color: var(--green);
   color: inherit;
-}
-input:not([type="range"]) {
+
   border: 1px solid #c6d2c6;
   border-radius: 9px;
   background: white;
   padding: 12px;
   font-size: 16px;
-}
-input[type="range"] {
-  cursor: pointer;
-  margin: 16px 0 6px;
 }
 summary {
   cursor: pointer;
@@ -742,9 +694,6 @@ summary {
   .paper h2 {
     font-size: 43px;
     margin: 9px 0 18px;
-  }
-  .figures {
-    padding-top: 18px;
   }
   .bar {
     margin: 19px 0 21px;
@@ -804,16 +753,6 @@ summary {
   }
   .art {
     width: 100%;
-  }
-  .figures {
-    font-size: 12px;
-  }
-  .flow {
-    display: none;
-  }
-  .edit {
-    height: 25px;
-    width: 25px;
   }
   .row {
     font-size: 15px;
@@ -899,13 +838,6 @@ summary {
     margin: 9px 0 16px;
     font-size: 38px;
   }
-  .figures {
-    padding-top: 17px;
-  }
-  .figures strong {
-    font-size: 36px;
-    gap: 4px;
-  }
   .bar {
     margin: 17px 0 20px;
     height: 12px;
@@ -966,9 +898,6 @@ summary {
   .share svg:not(.lucide) {
     width: 140px;
   }
-  .figures strong {
-    font-size: 32px;
-  }
   .art {
     width: 39%;
   }
@@ -986,6 +915,127 @@ summary {
   }
   .story h1 {
     font-size: clamp(36px, 10.8vw, 59px);
+  }
+}
+.paper {
+  min-width: 0;
+}
+.paper .intro {
+  color: #516155;
+  font-size: 15px;
+  margin-top: -6px;
+}
+.progress {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sage);
+  margin: 0 0 24px;
+}
+.progress span {
+  border-top: 4px solid #e6e9e0;
+  padding-top: 7px;
+  text-align: center;
+}
+.modal .progress {
+  padding-top: 30px;
+}
+.progress .filled {
+  border-color: #83ad90;
+  color: var(--green);
+}
+.progress [aria-current] {
+  border-color: var(--green);
+  font-weight: 700;
+}
+.fund-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.paper .field {
+  font-weight: 600;
+}
+.paper .field small {
+  font-weight: 400;
+  color: var(--sage);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.pair .field {
+  margin: 0;
+}
+.balance {
+  padding: 16px 0;
+  margin: 18px 0 0;
+  border-top: 1px dashed #cdd4c8;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.balance strong {
+  font:
+    34px/1 "Instrument Serif",
+    serif;
+}
+.balance + .bar {
+  margin-top: 0;
+}
+.note svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: text-bottom;
+}
+.note + .primary,
+.reset {
+  margin-top: 17px;
+}
+.reset {
+  border-top: 1px dashed var(--border);
+  padding-top: 15px;
+  flex-wrap: wrap;
+}
+.reset .note {
+  margin-top: 0;
+}
+.paper .error {
+  font-size: 14px;
+  margin: 8px 0 14px;
+}
+.paper > form,
+.paper > .progress {
+  animation: arrive 0.35s ease-out;
+}
+.row {
+  flex-wrap: wrap;
+}
+.row .tile {
+  flex-shrink: 0;
+}
+.address button {
+  flex-shrink: 0;
+}
+@media (max-width: 430px) {
+  .pair {
+    gap: 10px;
+  }
+  .pair .field {
+    font-size: 12px;
+  }
+  .progress {
+    font-size: 11px;
+    margin-bottom: 18px;
+  }
+  .row b {
+    font-size: 17px;
+  }
+  .display {
+    font-size: 40px;
+  }
+  .modal .kicker {
+    padding-right: 30px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

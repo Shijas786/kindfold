@@ -3,7 +3,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
 import { checkFinality } from "../src/chain";
-import { initial, digest, Once, scaled, split, total } from "../src/fund";
+import {
+  initial,
+  digest,
+  Once,
+  split,
+  createFund,
+  parseCents,
+  paymentAmounts,
+  matchesAmount,
+  limit,
+} from "../src/fund";
+const { total } = initial;
 
 // The browser bindings fetch their own file: URL in Node.
 const original = globalThis.fetch;
@@ -19,13 +30,77 @@ const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
 test("the separate 1 USDT handoff preserves even a one-cent share", () => {
-  assert.deepEqual(split(initial).map(scaled), ["0.70", "0.18", "0.12"]);
-  assert.deepEqual(split({ ...initial, bill: 9999 }).map(scaled), [
+  assert.deepEqual(paymentAmounts(initial), ["0.70", "0.18", "0.12"]);
+  assert.deepEqual(paymentAmounts({ ...initial, bill: 9999 }), [
     "0.9999",
     "0.0001",
     "0.00",
   ]);
-  assert.equal(scaled(total), "1.00");
+  assert.equal(paymentAmounts({ ...initial, bill: total })[0], "1.00");
+});
+test("funds are unique and use the full contribution amounts, never sample scaling", () => {
+  const fund = createFund("  Green Fund ", 6000, 4000);
+  const other = createFund("Green Fund", 6000, 4000);
+  assert.equal(fund.name, "Green Fund");
+  assert.notEqual(fund.terms.caseId, other.terms.caseId);
+  const terms = { ...fund.terms, bill: 7000, revision: 2 };
+  assert.deepEqual(paymentAmounts(terms), ["70", "18", "12"]);
+  const old = desk.issue(fund.terms);
+  assert.throws(() => desk.check(old, terms, digest(old.bill)), /Superseded/);
+  const updated = desk.issue(terms);
+  assert.throws(
+    () =>
+      desk.check(
+        updated,
+        { ...terms, caseId: other.terms.caseId },
+        digest(updated.bill),
+      ),
+    /recipients/,
+  );
+  const result = desk.settle(updated, terms, digest(updated.bill));
+  assert.ok(
+    result.receipts.every((r) => desk.verifyReceipt(r).caseId === terms.caseId),
+  );
+  assert.ok(!JSON.stringify(result).includes("Green Fund"));
+  const custom = {
+    ...createFund("Private", 1501, 1500).terms,
+    bill: 1500,
+    revision: 2,
+  };
+  assert.deepEqual(paymentAmounts(custom), ["15", "7.51", "7.50"]);
+  assert.ok(matchesAmount("7.510000000000000000", "7.51"));
+  assert.ok(!matchesAmount("7.510000000000000001", "7.51"));
+  assert.ok(matchesAmount(".70", "0.70"));
+  assert.ok(!matchesAmount("7e1", "70"));
+});
+test("invalid funding amounts cannot be rounded into a payment", () => {
+  for (const value of [
+    "",
+    "0",
+    "0.0001",
+    "1.999",
+    "-1",
+    "USD",
+    "1e2",
+    "1000000.01",
+  ])
+    assert.equal(parseCents(value), undefined);
+  assert.equal(parseCents(".01"), 1);
+  assert.equal(parseCents("123.45"), 12345);
+  assert.equal(parseCents("1000000"), limit);
+  for (const pair of [
+    [1, 0],
+    [0, 1],
+    [1.5, 2],
+    [limit, 1],
+    [1, -1],
+  ])
+    assert.throws(() => createFund("abc", pair[0], pair[1]));
+  assert.throws(() => createFund(" ", 1, 2));
+  assert.deepEqual(
+    split({ ...initial, total: limit, bill: 1, first: limit - 1 }),
+    [1, limit - 2, 1],
+  );
 });
 test("finality requires the canonical block at the receipt height", () => {
   const receipt = { blockNumber: 100n, blockHash: "0xaaa" } as const;
@@ -36,7 +111,7 @@ test("finality requires the canonical block at the receipt height", () => {
 test("every cent goes to the clinic or back to a contributor", () => {
   for (let bill = 1; bill <= total; bill++)
     for (const first of [1, 5000, 6023, 9999]) {
-      const [clinic, a, b] = split({ bill, first, revision: 2 });
+      const [clinic, a, b] = split({ ...initial, bill, first });
       assert.equal(clinic + a + b, total);
       assert.ok(a >= 0 && a <= first && b >= 0 && b <= total - first);
       assert.ok(Math.abs(a - (first * (total - bill)) / total) <= 0.5);

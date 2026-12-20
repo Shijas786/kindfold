@@ -26,7 +26,6 @@ import {
   guard,
   makeBill,
   roles,
-  caseId,
   type Terms,
   type SignedBill,
 } from "./fund";
@@ -201,7 +200,7 @@ export async function openDesk() {
       );
       const line: Line = {
         version: 1,
-        caseId,
+        caseId: bill.caseId,
         revision: terms.revision,
         index,
         cents,
@@ -217,7 +216,7 @@ export async function openDesk() {
   function verifyReceipt({ line, signature }: Receipt) {
     if (
       line.version !== 1 ||
-      line.caseId !== caseId ||
+      !/^KF-(?:042|[0-9A-F]{12})$/.test(line.caseId) ||
       !roles[line.index] ||
       !Number.isSafeInteger(line.cents) ||
       line.cents <= 0
