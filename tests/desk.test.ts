@@ -50,6 +50,7 @@ test("two SDK resources resolve to one authorized action; retry returns same rec
   const result = once.run(() => desk.settle(signed, initial, consent));
   assert.equal(result.inputs, 2);
   assert.ok(result.authorized);
+  assert.equal(new Set(desk.fixtures).size, 4);
   assert.deepEqual(
     result.receipts.map((r) => desk.verifyReceipt(r).cents),
     [7000, 1800, 1200],

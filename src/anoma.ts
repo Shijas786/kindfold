@@ -1,5 +1,6 @@
 import {
   ActionTree,
+  AUTH_SIGNATURE_DOMAIN,
   AuthoritySignature,
   AuthoritySigningKey,
   AuthorityVerifyingKey,
@@ -165,15 +166,25 @@ export async function openDesk() {
             new NullifierKey(sender.nullifierKeyPair.nk),
           ),
     );
-    const root = toHex(new ActionTree(tags).root().toBytes());
-    const authorized =
-      inputs.length === 2 &&
-      inputs.every(
-        (i) =>
-          !!i.witnessData.TokenTransferPersistent?.senderAuthorizationSignature,
+    const rootBytes = new ActionTree(tags).root().toBytes();
+    const root = toHex(rootBytes);
+    const verifier = new AuthorityVerifyingKey(
+      sender.authorityKeyPair.publicKey,
+    );
+    for (const input of inputs) {
+      const signature =
+        input.witnessData.TokenTransferPersistent?.senderAuthorizationSignature;
+      if (!signature) throw Error("Missing fund authorization");
+      verifier.verify(
+        AUTH_SIGNATURE_DOMAIN,
+        rootBytes,
+        AuthoritySignature.fromBytes(
+          Uint8Array.from(atob(signature), (c) => c.charCodeAt(0)),
+        ),
       );
+    }
     if (
-      !authorized ||
+      inputs.length !== 2 ||
       outputs.length !== bill.outputs.filter((o) => o.cents).length
     )
       throw Error("Incomplete action");
@@ -201,7 +212,7 @@ export async function openDesk() {
         { line, signature: sign(sender, receiptDomain, JSON.stringify(line)) },
       ];
     });
-    return { root, receipts, inputs: inputs.length, authorized };
+    return { root, receipts, inputs: inputs.length, authorized: true };
   }
   function verifyReceipt({ line, signature }: Receipt) {
     if (
@@ -215,6 +226,7 @@ export async function openDesk() {
     verify(sender, receiptDomain, JSON.stringify(line), signature);
     return line;
   }
-  return { issue, check, settle, verifyReceipt };
+  const fixtures = [...addresses, getPayAddressFromKeyring(sender)];
+  return { issue, check, settle, verifyReceipt, fixtures };
 }
 export type Desk = Awaited<ReturnType<typeof openDesk>>;
