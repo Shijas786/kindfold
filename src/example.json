@@ -1,0 +1,47 @@
+{
+  "hash": "0x38b2167d201c684f5bf5cf029974d251e877c00d15d745ad6fc8d5fa104d5784",
+  "proof": "0x07b9642b9a6839312b405545b10ab0ffe8bcfbda1e25d98cac75fe6577101b882f1cbe19036666718a9de9b5b19a1d16060fc4309818ee164310b4142fe34e874c1c93547866861cb15dbaccb35af0295322c630ef3f05d325229efd5160063bb8e23f50970b29d9021f8af400f43b1a059b25fb45bf7573cb7beec22a79eeaa888b1cfe29f01104d5b7187bd5da58ff44eebde4654b6e379d0bf2669f00ed0d43a32827ae79d924d9428d7aca91d8d12ab51b76ef8dc7984f2485d70c45af6be34aab1b618559d1dee7633559dfbcff8a35a6e9cdb84d4a5ccb880040667c5d93a04f784e4c514c5498ca09ac59a99f4c97e96611271a0d958e7380a96f9db359c5694d1cbf7c6d10144cdb35582bbd46a04302ec3ebf51f487de9ca8189c3abfb2084486642a075c99facd6eceba0bf6996e6ad7523ad39950ec08de13cd8184b6843e041c7459e39c38c9a0fc26ca5769d82f2a3c8436b6adf54675fcadcc7c2b0e330afa4ddadd50fec0edf0fe19c1c4414383fd118f2d46e9ae01eb63b2ec8b4c8d82ce1bec0de6e6e2d6e5d1043d6249974a812cd627b61ee54e37994ae106689e28bc0d2c5997f82eada5f529746d9d693b04febeca42deda79482071f3658230f90c501c010700000000000000000000000000000000000000000000000000000000000001",
+  "result": {
+    "root": "0x25175e559648fc72efffbd6a256d8d90482f24ad4402f872a52a34ad4c3c0929",
+    "receipts": [
+      {
+        "line": {
+          "version": 1,
+          "caseId": "KF-042",
+          "revision": 2,
+          "index": 0,
+          "cents": 7000,
+          "commitment": "0x62071dd52b0c77d24bc450f4884b04f73025e62025649b1ada81917de9c4fb71",
+          "root": "0x25175e559648fc72efffbd6a256d8d90482f24ad4402f872a52a34ad4c3c0929"
+        },
+        "signature": "0x48d7bd046f3980bc826d1ce05c5c0a2974e38b0de5cd9e0dcd942bf15d714e36551246797cae27a238d18ef7878fe594564b2174f5bc466fe14d1ba8cb83f471"
+      },
+      {
+        "line": {
+          "version": 1,
+          "caseId": "KF-042",
+          "revision": 2,
+          "index": 1,
+          "cents": 1800,
+          "commitment": "0xded4c9622b2f81d98e0ff77c2333132d9e87bcb6624abf9d78ab81144f5293ec",
+          "root": "0x25175e559648fc72efffbd6a256d8d90482f24ad4402f872a52a34ad4c3c0929"
+        },
+        "signature": "0x6860f22d2d6aa0f2fce478e37116ac4819457ecac4281c9768927bef747f4fea4afb05299626d201c62c990aeb2e32bd4e281d7df90f74a2de41be8f64c7ece4"
+      },
+      {
+        "line": {
+          "version": 1,
+          "caseId": "KF-042",
+          "revision": 2,
+          "index": 2,
+          "cents": 1200,
+          "commitment": "0xa3dac2f771708dbd9bf158edec3ba5d3bb84aee99f32446c9c2ba1b16a5f1d8a",
+          "root": "0x25175e559648fc72efffbd6a256d8d90482f24ad4402f872a52a34ad4c3c0929"
+        },
+        "signature": "0xc3832990161641ffb59364a4fe3ee59e3d88e4bee022999e542bfb92d4120aac53aead6487d44ffb1ca4a9296e754f864d87889fb55e8a29eb2edefe5085621e"
+      }
+    ],
+    "inputs": 2,
+    "authorized": true
+  }
+}

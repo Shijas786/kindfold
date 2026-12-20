@@ -68,7 +68,7 @@ export async function signApproval({ provider, account }: Wallet, bill: Bill) {
     throw Error("Switch to BSC Testnet to sign.");
   const data = {
     domain: {
-      name: "Kindfold demo • No funds moved",
+      name: "Kindfold • BSC testnet split",
       version: "1",
       chainId: bscTestnet.id,
     },

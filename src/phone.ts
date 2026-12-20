@@ -9,7 +9,7 @@ const kit = createAppKit({
   networks: [bscTestnet],
   metadata: {
     name: "Kindfold",
-    description: "Sign a local medical aid demo. No funds move.",
+    description: "Encrypted mock payouts on BSC Testnet. Test gas only.",
     url: location.origin + location.pathname,
     icons: [new URL("../heart.svg", import.meta.url).href],
   },
@@ -44,7 +44,7 @@ async function connectPhone(display: Show): Promise<Wallet> {
         namespaces: {
           eip155: {
             chains: [network],
-            methods: ["eth_signTypedData_v4"],
+            methods: ["eth_signTypedData_v4", "eth_sendTransaction"],
             events: ["accountsChanged", "chainChanged"],
           },
         },
@@ -53,7 +53,8 @@ async function connectPhone(display: Show): Promise<Wallet> {
       .filter(
         ([key, ns]) =>
           (key === "eip155" || key === network) &&
-          ns.methods.includes("eth_signTypedData_v4"),
+          ns.methods.includes("eth_signTypedData_v4") &&
+          ns.methods.includes("eth_sendTransaction"),
       )
       .flatMap(([, ns]) => ns.accounts)
       .find((id) => id.startsWith(network + ":"))

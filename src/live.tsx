@@ -34,7 +34,7 @@ export function Handoff({
       <span className="kicker">Optional · BSC mainnet · Real USDT</span>
       <h2>Prepare a live batch</h2>
       <p>
-        Not needed for the local demo. Only run this if you approve spending
+        Separate from the testnet desk. Only run this if you approve spending
         real funds. The current split is scaled to 1 USDT plus fees. Use
         separate AnomaPay receiving addresses you control. Record starting
         balances first.
