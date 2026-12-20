@@ -247,6 +247,17 @@ function WalletPicker({
           clearTimeout(timeout);
           display(value);
         }, signal);
+        if (
+          !signal.aborted &&
+          mode === "Binance Web3 Wallet" &&
+          !/binance/i.test(connected.name)
+        ) {
+          display("");
+          fail(
+            "A different phone wallet is paired. Choose WalletConnect and disconnect it before switching to Binance.",
+          );
+          return;
+        }
         if (!signal.aborted) set(connected);
       }
     } catch {
