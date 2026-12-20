@@ -95,13 +95,14 @@ function ReceiptCard({
   return (
     <div className="receipt">
       <span className="kicker">
-        Testnet receipt · {line.caseId} / v{line.revision}
+        {hash ? "Testnet receipt" : "Archived preview"} · {line.caseId} / v
+        {line.revision}
       </span>
       <h2>
         {roles[line.index]} {line.index ? "refund" : "payment"}
       </h2>
       <div className="display">
-        {money(line.cents)} <small>mock USDC</small>
+        {money(line.cents)} <small>{hash ? "mock USDC" : "demo USDT"}</small>
       </div>
       <b className="inline">
         <CheckCircle2 />
@@ -139,8 +140,9 @@ function ReceiptCard({
         </div>
       )}
       <p className="note">
-        Public fixture signature, not proof of the amount. Compare the Anoma
-        commitment with the testnet event. No real money.
+        {hash
+          ? "Public fixture signature, not proof of the amount. Compare the Anoma commitment with the testnet event. No real money."
+          : "Local preview only. No transaction was submitted."}
       </p>
     </div>
   );
@@ -180,7 +182,8 @@ function Reader({ desk }: { desk: Desk }) {
       hash?: string;
     };
     desk.verifyReceipt(receipt);
-    if (!receipt.hash || !validHash(receipt.hash)) throw Error();
+    if (receipt.hash === undefined) return <ReceiptCard receipt={receipt} />;
+    if (!validHash(receipt.hash)) throw Error();
     return <LinkedReceipt receipt={receipt} hash={receipt.hash} />;
   } catch {
     return (
