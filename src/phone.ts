@@ -47,8 +47,13 @@ async function connectPhone(display: Show): Promise<Wallet> {
         },
       },
     });
-    const account = Object.values(session?.namespaces ?? {})
-      .flatMap((ns) => ns.accounts)
+    const account = Object.entries(session?.namespaces ?? {})
+      .filter(
+        ([key, ns]) =>
+          (key === "eip155" || key === network) &&
+          ns.methods.includes("eth_signTypedData_v4"),
+      )
+      .flatMap(([, ns]) => ns.accounts)
       .find((id) => id.startsWith(network + ":"))
       ?.split(":")[2];
     if (!account || !isAddress(account)) {
