@@ -474,7 +474,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (!wallet) return;
-    const reset = () => {
+    const reset = (accounts: readonly string[]) => {
+      if (accounts[0]?.toLowerCase() === wallet.account.toLowerCase()) return;
       setWallet(undefined);
       void wallet.disconnect?.().catch(() => {});
     };
