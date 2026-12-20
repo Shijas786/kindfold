@@ -71,7 +71,6 @@ nav,
 .wallet,
 .icon,
 .primary,
-.pill,
 .brand,
 .kicker,
 .edit,
@@ -273,16 +272,6 @@ dialog {
     50% 0/20px 12px repeat-x;
   filter: drop-shadow(0 1px 0.6px #162b1614);
 }
-.pill {
-  background: #f5f0df;
-  color: #79581c;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 6px;
-  padding: 6px 12px;
-}
-.done .pill,
 .tile {
   background: #e4f1e5;
   color: var(--green);
@@ -595,6 +584,65 @@ hr {
 }
 .centered {
   margin: 20px auto 0;
+}
+.wallet-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  margin: 10px 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.wallet-choice:hover {
+  background: #f5f6ed;
+}
+.wallet-choice > svg {
+  margin-left: auto;
+}
+.wallet-choice small,
+.pair-code small {
+  display: block;
+  font-size: 13px;
+  color: var(--sage);
+  font-weight: 450;
+}
+.wallet-mark {
+  display: grid;
+  place-items: center;
+  background: #e6f0ea;
+  border-radius: 12px;
+  flex: 0 0 40px;
+  height: 40px;
+}
+.wallet-mark.wc {
+  background: #1676ec;
+  color: white;
+}
+.wallet-mark.bn {
+  background: #171919;
+  color: #f2bf22;
+}
+.wallet-mark.bn svg {
+  stroke: none;
+  width: 24px;
+  height: 24px;
+}
+.pair-code {
+  text-align: center;
+  background: #f5f6ed;
+  padding: 14px;
+  border-radius: 18px;
+}
+.pair-code svg {
+  width: min(100%, 252px);
+  height: auto;
+  stroke: none;
+  border-radius: 10px;
 }
 .address,
 code {

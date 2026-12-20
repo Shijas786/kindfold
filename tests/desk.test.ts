@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
 import { checkFinality } from "../src/chain";
-import { initial, digest, Once, split, total } from "../src/fund";
+import { initial, digest, Once, scaled, split, total } from "../src/fund";
 
 // The browser bindings fetch their own file: URL in Node.
 const original = globalThis.fetch;
@@ -18,6 +18,15 @@ globalThis.fetch = async (url, opts) =>
 const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
+test("the separate 1 USDT handoff preserves even a one-cent share", () => {
+  assert.deepEqual(split(initial).map(scaled), ["0.70", "0.18", "0.12"]);
+  assert.deepEqual(split({ ...initial, bill: 9999 }).map(scaled), [
+    "0.9999",
+    "0.0001",
+    "0.00",
+  ]);
+  assert.equal(scaled(total), "1.00");
+});
 test("finality requires the canonical block at the receipt height", () => {
   const receipt = { blockNumber: 100n, blockHash: "0xaaa" } as const;
   assert.throws(() => checkFinality(receipt, 101n, "0xbbb"), /canonical/);

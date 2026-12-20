@@ -2,6 +2,9 @@ import { keccak256, stringToHex, type Hex } from "viem";
 
 export const roles = ["Clinic", "Supporter A", "Supporter B"] as const;
 export const total = 10000;
+// The live handoff scales 10,000 example cents to exactly one USDT.
+export const scaled = (cents: number) =>
+  (cents / total).toFixed(4).replace(/(\.\d\d)0+$/, "$1");
 export const caseId = "KF-042";
 export type Terms = { bill: number; first: number; revision: number };
 export const initial: Terms = { bill: 7000, first: 6000, revision: 2 };

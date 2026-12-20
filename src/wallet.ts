@@ -5,21 +5,47 @@ import {
   type Address,
   type EIP1193Provider,
 } from "viem";
-import { bscTestnet } from "viem/chains";
+import { bsc } from "viem/chains";
 import { digest, type Bill } from "./fund";
-export type Provider = { name: string; provider: EIP1193Provider };
-export type Wallet = Provider & { account: Address };
+export type Provider = {
+  name: string;
+  provider: EIP1193Provider;
+  binance?: boolean;
+};
+export type Wallet = Provider & {
+  account: Address;
+  disconnect?: () => Promise<void>;
+};
 const found = new Map<EIP1193Provider, Provider>();
 window.addEventListener("eip6963:announceProvider", (event) => {
   const { info, provider } = (event as CustomEvent).detail;
   if (typeof info?.name === "string" && typeof provider?.request === "function")
-    found.set(provider, { provider, name: info.name });
+    found.set(provider, {
+      provider,
+      name: info.name,
+      binance: info.rdns === "com.binance.wallet" || !!provider.isBinance,
+    });
 });
 export function discover() {
   window.dispatchEvent(new Event("eip6963:requestProvider"));
-  const { ethereum } = window as Window & { ethereum?: EIP1193Provider };
-  if (!found.size && ethereum)
+  const { ethereum, binancew3w } = window as Window & {
+    ethereum?: EIP1193Provider & { isBinance?: boolean };
+    binancew3w?: { ethereum?: EIP1193Provider };
+  };
+  const binance =
+    binancew3w?.ethereum ?? (ethereum?.isBinance ? ethereum : undefined);
+  if (
+    ethereum &&
+    !found.has(ethereum) &&
+    ![...found.values()].some((p) => !p.binance)
+  )
     found.set(ethereum, { provider: ethereum, name: "Browser wallet" });
+  if (typeof binance?.request === "function")
+    found.set(binance, {
+      provider: binance,
+      name: "Binance Web3 Wallet",
+      binance: true,
+    });
   return Array.from(found.values());
 }
 discover();
@@ -33,16 +59,18 @@ export async function connect(p: Provider): Promise<Wallet> {
 export async function signApproval({ provider, account }: Wallet, bill: Bill) {
   const client = createWalletClient({
     account,
-    chain: bscTestnet,
+    chain: bsc,
     transport: custom(provider),
   });
-  if ((await client.getChainId()) !== bscTestnet.id)
-    await client.switchChain({ id: bscTestnet.id });
+  if ((await client.getChainId()) !== bsc.id)
+    await client.switchChain({ id: bsc.id });
+  if ((await client.getChainId()) !== bsc.id)
+    throw Error("Switch to BNB Smart Chain to sign.");
   const data = {
     domain: {
-      name: "Kindfold demo • No funds moved",
+      name: "Kindfold split summary • No payment",
       version: "1",
-      chainId: bscTestnet.id,
+      chainId: bsc.id,
     },
     types: {
       Preview: [
