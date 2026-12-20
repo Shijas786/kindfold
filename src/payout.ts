@@ -29,7 +29,7 @@ export async function pay(
   result: Result,
   terms: Terms,
   pending: Pending | undefined,
-  submitted: (p: Pending) => void,
+  submitted: (p?: Pending) => void,
   stage: (text: string) => void,
 ) {
   const { account, provider } = wallet;
@@ -88,6 +88,13 @@ export async function pay(
       timeout: 90000,
     });
     const hash = receipt.transactionHash;
+    if (
+      receipt.status === "reverted" ||
+      receipt.to?.toLowerCase() !== address
+    ) {
+      submitted();
+      throw Error("Payout cancelled or reverted");
+    }
     const event = readPayment(receipt);
     match(event, result, operator);
     if (hash !== pending.hash) submitted({ ...pending, hash });
