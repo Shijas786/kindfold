@@ -40,6 +40,7 @@ import {
 import { Modal, CopyValue } from "./common";
 import { Create, Revise, Progress, Breakdown } from "./forms";
 import { Handoff, MainnetRun, Verify } from "./live";
+import type { RequestId } from "./requests";
 
 type Sheet =
   "reset" | "wallet" | "receipt" | "privacy" | "verify" | "handoff" | "public";
@@ -378,8 +379,9 @@ function Privacy() {
       </p>
       <p>
         <b>This desk</b> runs the AnomaPay SDK locally with two synthetic
-        inputs. It never broadcasts. The featured run used AnomaPay Personal.
-        New payout plans open AnomaPay Business for separate approval.
+        inputs. It never broadcasts. When you open a Personal request, the
+        AnomaPay URL contains one recipient address, token and amount. This link
+        can appear in browser history. Keep it private.
       </p>
       <a
         className="inline"
@@ -402,6 +404,7 @@ function App() {
   const [previous, store] = useState<Terms>();
   const [signedBy, sign] = useState<string>();
   const [payees, setPayees] = useState(["", "", ""]);
+  const [requested, setRequested] = useState<RequestId[]>([]);
   const terms = fund?.terms;
   const sample = terms?.caseId === initial.caseId;
   const [wallet, setWallet] = useState<Wallet>();
@@ -558,10 +561,9 @@ function App() {
             <em>Return the rest.</em>
           </h1>
           <p>
-            When the bill drops, calculate each supporter’s refund and plan the
-            private payouts for AnomaPay.
+            When the bill drops, calculate each supporter’s refund. No wallet
+            needed to start.
           </p>
-          <MainnetRun />
         </section>
         <section id="fund" className={"paper " + (result ? "done" : "")}>
           {creating || !fund || !terms ? (
@@ -618,7 +620,10 @@ function App() {
                     className="primary"
                     onClick={() => present("handoff")}
                   >
-                    Pay in AnomaPay <ArrowRight />
+                    {requested.length
+                      ? "View payment requests"
+                      : "Pay with AnomaPay"}{" "}
+                    <ArrowRight />
                   </button>
                   <button
                     className="inline centered"
@@ -654,9 +659,9 @@ function App() {
                 <>
                   <p className="note">
                     {sample
-                      ? "The sample alone scales this split to a separate 1 USDT batch."
+                      ? "The sample scales this split to 1 USDT."
                       : "The full split will be prepared in USDT."}{" "}
-                    Fees are separate. Only AnomaPay Business can send funds.
+                    Fees are separate. Approve real payments only in AnomaPay.
                   </p>
                   <button
                     className="primary"
@@ -729,6 +734,7 @@ function App() {
             </p>
           )}
         </section>
+        <MainnetRun />
       </main>
       <footer className="wrap between">
         <span className="inline">
@@ -813,6 +819,8 @@ function App() {
               terms={terms}
               payees={payees}
               set={setPayees}
+              requested={requested}
+              setRequested={setRequested}
               demo={desk?.fixtures ?? []}
               verify={() => present("verify")}
             />

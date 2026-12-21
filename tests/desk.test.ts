@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
+import bs58 from "bs58";
+import { payoutRequests } from "../src/requests";
 import { checkFinality, mainnetRun, validHash } from "../src/chain";
 import {
   initial,
@@ -29,6 +31,50 @@ globalThis.fetch = async (url, opts) =>
 const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
+test("Personal requests encode only one recipient and the exact BSC USDT output", () => {
+  const payees = desk.fixtures.slice(0, 3);
+  const blocked = desk.fixtures.slice(3);
+  const fund = {
+    ...createFund("Private", 1501, 1500).terms,
+    bill: 1500,
+    revision: 2,
+  };
+  for (const [terms, expected] of [
+    [fund, ["15", "7.51", "7.50"]],
+    [initial, ["0.70", "0.18", "0.12"]],
+    [{ ...initial, bill: total - 1 }, ["0.9999", "0.0001"]],
+  ] as const) {
+    const requests = payoutRequests(terms, payees, blocked);
+    assert.equal(requests.length, expected.length);
+    for (const { url, index } of requests) {
+      assert.ok(url);
+      assert.match(
+        url,
+        /^https:\/\/anomapay\.app\/personal\/pay\/[1-9A-HJ-NP-Za-km-z]+$/,
+      );
+      const bytes = bs58.decode(url.split("/").at(-1)!);
+      assert.equal(bs58.encode(bytes.slice(0, 135)), payees[index]);
+      assert.equal(
+        new TextDecoder().decode(bytes.slice(135)),
+        "bsc:usdt|" + expected[index],
+      );
+    }
+  }
+});
+test("invalid, duplicate and public test recipients cannot launch payments", () => {
+  const [a, b, c, blocked] = desk.fixtures;
+  for (const fixtures of [desk.fixtures, []]) {
+    assert.ok(
+      payoutRequests(initial, [a, b, c], fixtures).every((r) => !r.url),
+    );
+  }
+  for (const payees of [
+    [a, a, "0x1234"],
+    [blocked, "", "bad"],
+  ]) {
+    assert.ok(payoutRequests(initial, payees, [blocked]).every((r) => !r.url));
+  }
+});
 test("the documented mainnet run links three distinct receipts by role", async () => {
   const readme = await readFile(
     new URL("../README.md", import.meta.url),

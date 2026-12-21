@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
   ShieldCheck,
   ArrowRight,
 } from "lucide-react";
-import { isValidPayAddress } from "@anomaorg/anoma-app-sdk";
+import { payoutRequests, type RequestId } from "./requests";
 import {
   roles,
   short,
@@ -50,8 +50,8 @@ export function MainnetRun() {
         </div>
       </div>
       <p>
-        One clinic payment and two refunds, sent separately in AnomaPay
-        Personal. Kindfold didn’t send or batch them.
+        A fund organizer used AnomaPay Personal to send a clinic payment and two
+        refunds as separate transfers.
       </p>
       <div className="run-links">
         {mainnetRun.map(({ role, hash }, index) => {
@@ -64,7 +64,9 @@ export function MainnetRun() {
               rel="noreferrer"
             >
               <span>{role}</span>
-              <code>{hash.slice(0, 6)}…{hash.slice(-4)}</code>
+              <code>
+                {hash.slice(0, 6)}…{hash.slice(-4)}
+              </code>
               <span>
                 BscScan <ArrowUpRight />
               </span>
@@ -81,10 +83,7 @@ export function MainnetRun() {
           );
         })}
       </div>
-      <p>
-        The sender reported the roles. BSC confirms Anoma execution, not private
-        amounts or recipients.
-      </p>
+      <p>BSC confirms the transfers. Who received what stays private.</p>
       <button className="inline" disabled={busy} onClick={verify}>
         <ShieldCheck />
         <span aria-live="polite">
@@ -104,120 +103,186 @@ export function Handoff({
   payees,
   set,
   demo,
+  requested,
+  setRequested,
   verify,
 }: {
   terms: Terms;
   payees: string[];
   set: (payees: string[]) => void;
   demo: string[];
+  requested: RequestId[];
+  setRequested: (requests: RequestId[]) => void;
   verify: () => void;
 }) {
-  const amounts = split(terms);
-  const payments = paymentAmounts(terms);
+  const requests = payoutRequests(terms, payees, demo);
   const isSample = terms.caseId === initial.caseId;
   const total = isSample ? "1" : amount(terms.total);
-  const [locked, lock] = useState(false);
-  const valid = payees.map(
-    (address, i) =>
-      !amounts[i] ||
-      (isValidPayAddress(address) &&
-        !demo.includes(address) &&
-        payees.filter((a) => a === address).length === 1),
-  );
+  const started = requested.length > 0;
+  const business = requested.includes("Business");
+  const [review, setReview] = useState(started);
+  const ready = requests.every(({ url }) => url);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function switchStep(next: boolean) {
+    setReview(next);
+    heading.current?.closest("dialog")?.scrollTo(0, 0);
+    heading.current?.focus();
+  }
+
+  function launch(id: RequestId, url: string) {
+    if (!ready || !review || requested.includes(id)) return;
+    setRequested([...requested, id]);
+    window.open(
+      url,
+      "_blank",
+      "noopener,noreferrer,popup,width=510,height=760",
+    );
+  }
+
+  function pending(id: RequestId) {
+    return (
+      <details className="pending">
+        <summary>Requested · Check AnomaPay history</summary>
+        <p className="note">
+          A request is not a receipt. If the window was blocked or you
+          cancelled, check for pending and completed transfers first. Never
+          retry an uncertain payment.
+        </p>
+        <button
+          className="inline"
+          onClick={() => setRequested(requested.filter((r) => r !== id))}
+        >
+          I checked — no payment started
+        </button>
+      </details>
+    );
+  }
+
   return (
     <>
       <span className="kicker">BSC mainnet · Real USDT</span>
-      <h2>{locked ? "Review batch" : "Pay in AnomaPay"}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {review ? "Review payouts" : "Pay with AnomaPay"}
+      </h2>
       <p>
-        {isSample ? "The sample is scaled to " : "This plan pays "}
+        {isSample ? "Sample scaled to " : "Total: "}
         <b>{total} USDT plus fees</b>.{" "}
-        {locked
-          ? "Only proceed if you authorize this spend."
-          : "Enter a distinct AnomaPay address for every recipient. Confirm each one privately."}
+        {!review
+          ? "Confirm each recipient’s AnomaPay address privately."
+          : business
+            ? "Check your payroll cycle in AnomaPay Business."
+            : "Each Pay button opens a separate AnomaPay Personal request. Check the address, BSC USDT amount and fees before approving there."}
       </p>
-      {roles.map(
-        (role, i) =>
-          amounts[i] > 0 && (
-            <div className="field" key={role}>
-              <span className="between">
-                {role}
-                <b>{payments[i]} USDT</b>
-              </span>
-              {locked ? (
-                <span className="between address">
-                  <code>{payees[i]}</code>
-                  <CopyValue value={payees[i]} label="Address" />
-                </span>
-              ) : (
-                <>
-                  <input
-                    aria-label={role + " AnomaPay address"}
-                    maxLength={200}
-                    autoComplete="off"
-                    spellCheck="false"
-                    placeholder="AnomaPay address, not 0x…"
-                    value={payees[i]}
-                    onChange={(e) =>
-                      set(
-                        payees.map((a, j) =>
-                          i === j ? e.target.value.trim() : a,
-                        ),
-                      )
-                    }
-                  />
-                  {payees[i] && (
-                    <small className={valid[i] ? "positive" : "error"}>
-                      {valid[i]
-                        ? "Address checksum valid"
-                        : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
-                    </small>
-                  )}
-                </>
-              )}
-            </div>
-          ),
+      {review && !business && (
+        <p className="note">
+          Keep the links private. Each URL includes one address and amount and
+          may stay in browser history.
+        </p>
       )}
-      {locked ? (
+      {requests.map(({ role, index, amount, address, url }) => (
+        <div className={review ? "payout" : "field"} key={role}>
+          <span className="between">
+            {role}
+            <b>{amount} USDT</b>
+          </span>
+          {review ? (
+            <>
+              <details>
+                <summary>
+                  <code>{short(address)}</code> · Full address
+                </summary>
+                <code className="address">{address}</code>
+                <CopyValue value={address} label="Copy address" />
+              </details>
+              {!business &&
+                (requested.includes(role) ? (
+                  pending(role)
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={!ready}
+                    onClick={() => url && launch(role, url)}
+                  >
+                    Pay {role} <ArrowUpRight />
+                  </button>
+                ))}
+            </>
+          ) : (
+            <>
+              <input
+                aria-label={role + " AnomaPay address"}
+                maxLength={200}
+                autoComplete="off"
+                spellCheck="false"
+                placeholder="AnomaPay address, not 0x…"
+                value={address}
+                onChange={(e) =>
+                  set(
+                    payees.map((a, j) =>
+                      index === j ? e.target.value.trim() : a,
+                    ),
+                  )
+                }
+              />
+              {address && (
+                <small className={url ? "positive" : "error"}>
+                  {url
+                    ? "Address checksum valid"
+                    : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
+                </small>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+      {review ? (
         <>
-          <p>
-            Start a new payroll cycle. Copy the addresses and amounts above.
-            Compare each full address after pasting. Confirm BNB Smart Chain,
-            USDT and a single shielded batch. Stop if fees reduce a payout, a
-            minimum applies or the batch splits.
-          </p>
-          <a
-            className="primary"
-            href="https://anomapay.app/business/enter"
-            target="_blank"
-            rel="noreferrer"
+          {business && pending("Business")}
+          {!started && (
+            <details>
+              <summary>Prefer a manual Business batch?</summary>
+              <p className="note">
+                Enter the amounts and addresses in one payroll cycle instead.
+                Stop if the net payouts differ. Don’t also pay with Personal.
+              </p>
+              <button
+                className="inline"
+                onClick={() =>
+                  launch("Business", "https://anomapay.app/business/enter")
+                }
+              >
+                Open AnomaPay Business <ArrowUpRight />
+              </button>
+            </details>
+          )}
+          <button
+            className={started ? "primary" : "inline centered"}
+            onClick={verify}
           >
-            Open AnomaPay Business <ArrowUpRight />
-          </a>
-          <p className="note">
-            Only AnomaPay can move funds. Approve once there, then wait for
-            finality. Never retry an uncertain payment.
-          </p>
-          <div className="between">
-            <button className="inline" onClick={() => lock(false)}>
-              Edit plan
+            Verify on BSC <ArrowRight />
+          </button>
+          {!started && (
+            <button
+              className="inline centered"
+              onClick={() => switchStep(false)}
+            >
+              Edit addresses
             </button>
-            <button className="inline" onClick={verify}>
-              Verify on BSC <ArrowRight />
-            </button>
-          </div>
+          )}
         </>
       ) : (
         <>
           <p className="note">
-            Only checks format and uniqueness, not ownership. Data stays in this
-            tab. Never paste keys or seed phrases.
+            Kindfold checks format, not ownership. Never paste keys or seed
+            phrases.
           </p>
           <button
             className="primary"
-            disabled={!valid.every(Boolean) || !demo.length}
-            onClick={() => lock(true)}
+            disabled={!ready}
+            onClick={() => switchStep(true)}
           >
-            Review {total} USDT batch <ArrowRight />
+            Review {total} USDT <ArrowRight />
           </button>
         </>
       )}
@@ -330,7 +395,7 @@ export function Verify({ terms }: { terms?: Terms }) {
           </div>
           <p>
             {transfer &&
-              `AnomaPay Personal run · ${transfer.role} (sender-reported). This is separate from any current draft. `}
+              `AnomaPay Personal example · ${transfer.role}. This is separate from your fund. `}
             {example
               ? "Public example only. This is not a Kindfold payout. "
               : ""}

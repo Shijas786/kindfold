@@ -72,8 +72,8 @@ export function Create({
       <Progress step={1} />
       <h2>Create a fund</h2>
       <p className="intro">
-        Record contributions already collected. Kindfold plans the payout
-        without holding your funds.
+        Enter donations you’ve already collected. Kindfold never holds your
+        money.
       </p>
       <label className="field">
         Fund name
@@ -119,7 +119,7 @@ export function Create({
         className="inline centered"
         onClick={() => start({ name: "Maple Care Fund", terms: initial })}
       >
-        Explore a sample fund <ArrowRight />
+        Try a sample fund <ArrowRight />
       </button>
       <p className="note center">
         <LockKeyhole /> Private to this page · Reload clears the fund

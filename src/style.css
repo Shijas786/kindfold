@@ -627,6 +627,29 @@ code {
   display: block;
   margin: 17px 0;
 }
+.payout {
+  background: #f5f6ed;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  margin: 12px 0;
+  padding: 15px;
+  font-size: 15px;
+}
+.payout .between {
+  flex-wrap: wrap;
+}
+.payout summary {
+  margin-top: 6px;
+}
+.payout .primary {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 10px;
+}
+.pending summary {
+  margin-top: 12px;
+  color: #894017;
+}
 .address,
 .field small {
   margin-top: 6px;
@@ -921,8 +944,9 @@ summary {
   font-size: clamp(37px, 3.6vw, 49px);
   margin: 6px 0 0;
 }
-.story .run p {
+.run p {
   font-size: 14px;
+  color: #4b5f52;
   line-height: 1.45;
   margin-top: 10px;
   max-width: none;
@@ -996,9 +1020,31 @@ summary {
     letter-spacing: 0.09em;
   }
 }
-@media (max-width: 760px) {
+@media (min-width: 761px) {
+  .grid {
+    row-gap: 0;
+    align-content: center;
+  }
+  .grid .paper {
+    grid-area: 1 / 2 / 3;
+  }
+  .story {
+    align-self: end;
+  }
   .run {
-    margin-top: 15px;
+    align-self: start;
+  }
+}
+@media (max-width: 760px) {
+  .grid {
+    position: relative;
+    isolation: isolate;
+  }
+  .run {
+    margin-top: 0;
+  }
+  .art {
+    top: 43px;
   }
 }
 @media (max-width: 350px) {
