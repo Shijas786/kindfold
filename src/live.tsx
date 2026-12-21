@@ -1,11 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
   ShieldCheck,
   ArrowRight,
 } from "lucide-react";
-import { isValidPayAddress } from "@anomaorg/anoma-app-sdk";
+import {
+  canEditAddress,
+  canRequest,
+  deltasMatch,
+  enoughOutputs,
+  payoutRequests,
+  type RequestId,
+} from "./requests";
 import {
   roles,
   short,
@@ -13,7 +20,6 @@ import {
   split,
   type Terms,
   paymentAmounts,
-  matchesAmount,
   amount,
 } from "./fund";
 import { Progress } from "./forms";
@@ -50,8 +56,8 @@ export function MainnetRun() {
         </div>
       </div>
       <p>
-        One clinic payment and two refunds, sent separately in AnomaPay
-        Personal. Kindfold didn’t send or batch them.
+        A fund organizer used AnomaPay Personal to send a clinic payment and two
+        refunds as separate transfers.
       </p>
       <div className="run-links">
         {mainnetRun.map(({ role, hash }, index) => {
@@ -64,7 +70,9 @@ export function MainnetRun() {
               rel="noreferrer"
             >
               <span>{role}</span>
-              <code>{hash.slice(0, 6)}…{hash.slice(-4)}</code>
+              <code>
+                {hash.slice(0, 6)}…{hash.slice(-4)}
+              </code>
               <span>
                 BscScan <ArrowUpRight />
               </span>
@@ -81,10 +89,7 @@ export function MainnetRun() {
           );
         })}
       </div>
-      <p>
-        The sender reported the roles. BSC confirms Anoma execution, not private
-        amounts or recipients.
-      </p>
+      <p>BSC confirms the transfers. Who received what stays private.</p>
       <button className="inline" disabled={busy} onClick={verify}>
         <ShieldCheck />
         <span aria-live="polite">
@@ -104,127 +109,206 @@ export function Handoff({
   payees,
   set,
   demo,
+  requested,
+  setRequested,
   verify,
 }: {
   terms: Terms;
   payees: string[];
   set: (payees: string[]) => void;
   demo: string[];
+  requested: RequestId[];
+  setRequested: (requests: RequestId[]) => void;
   verify: () => void;
 }) {
-  const amounts = split(terms);
-  const payments = paymentAmounts(terms);
+  const requests = payoutRequests(terms, payees, demo);
   const isSample = terms.caseId === initial.caseId;
   const total = isSample ? "1" : amount(terms.total);
-  const [locked, lock] = useState(false);
-  const valid = payees.map(
-    (address, i) =>
-      !amounts[i] ||
-      (isValidPayAddress(address) &&
-        !demo.includes(address) &&
-        payees.filter((a) => a === address).length === 1),
-  );
+  const started = requested.length > 0;
+  const business = requested.includes("Business");
+  const ready = requests.every(({ url }) => url);
+  const editable = requests.some(({ role }) => canEditAddress(requested, role));
+  const [review, setReview] = useState(started && (ready || !editable));
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function switchStep(next: boolean) {
+    setReview(next);
+    heading.current?.closest("dialog")?.scrollTo(0, 0);
+    heading.current?.focus();
+  }
+
+  function launch(id: RequestId, url: string) {
+    if (!ready || !review || !canRequest(requested, id)) return;
+    setRequested([...requested, id]);
+    window.open(
+      url,
+      "_blank",
+      "noopener,noreferrer,popup,width=510,height=760",
+    );
+  }
+
+  function pending(id: RequestId) {
+    return (
+      <details className="pending">
+        <summary>Requested · Check AnomaPay history</summary>
+        <p className="note">
+          A request is not a receipt. If the window was blocked or you
+          cancelled, check for pending and completed transfers first. Never
+          retry an uncertain payment.
+        </p>
+        <button
+          className="inline"
+          onClick={() => setRequested(requested.filter((r) => r !== id))}
+        >
+          I checked — no payment started
+        </button>
+      </details>
+    );
+  }
+
   return (
     <>
       <span className="kicker">BSC mainnet · Real USDT</span>
-      <h2>{locked ? "Review batch" : "Pay in AnomaPay"}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {review ? "Review payouts" : "Pay with AnomaPay"}
+      </h2>
       <p>
-        {isSample ? "The sample is scaled to " : "This plan pays "}
+        {isSample ? "Sample scaled to " : "Total: "}
         <b>{total} USDT plus fees</b>.{" "}
-        {locked
-          ? "Only proceed if you authorize this spend."
-          : "Enter a distinct AnomaPay address for every recipient. Confirm each one privately."}
+        {!review
+          ? "Confirm each recipient’s AnomaPay address privately."
+          : business
+            ? "Check your payroll cycle in AnomaPay Business."
+            : "Each Pay button opens a separate AnomaPay Personal request. Check the address, BSC USDT amount and fees before approving there."}
       </p>
-      {roles.map(
-        (role, i) =>
-          amounts[i] > 0 && (
-            <div className="field" key={role}>
-              <span className="between">
-                {role}
-                <b>{payments[i]} USDT</b>
-              </span>
-              {locked ? (
-                <span className="between address">
-                  <code>{payees[i]}</code>
-                  <CopyValue value={payees[i]} label="Address" />
-                </span>
-              ) : (
-                <>
-                  <input
-                    aria-label={role + " AnomaPay address"}
-                    maxLength={200}
-                    autoComplete="off"
-                    spellCheck="false"
-                    placeholder="AnomaPay address, not 0x…"
-                    value={payees[i]}
-                    onChange={(e) =>
-                      set(
-                        payees.map((a, j) =>
-                          i === j ? e.target.value.trim() : a,
-                        ),
-                      )
-                    }
-                  />
-                  {payees[i] && (
-                    <small className={valid[i] ? "positive" : "error"}>
-                      {valid[i]
-                        ? "Address checksum valid"
-                        : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
-                    </small>
-                  )}
-                </>
-              )}
-            </div>
-          ),
+      {review && !business && (
+        <p className="note">
+          Keep the links private. Each URL includes one address and amount and
+          may stay in browser history.
+        </p>
       )}
-      {locked ? (
+      {requests.map(({ role, index, amount, address, url }) => (
+        <div className={review ? "payout" : "field"} key={role}>
+          <span className="between">
+            {role}
+            <b>{amount} USDT</b>
+          </span>
+          {review ? (
+            <>
+              <details>
+                <summary>
+                  <code>{short(address)}</code> · Full address
+                </summary>
+                <code className="address">{address}</code>
+                <CopyValue value={address} label="Copy address" />
+              </details>
+              {!business &&
+                (requested.includes(role) ? (
+                  pending(role)
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={!ready}
+                    onClick={() => url && launch(role, url)}
+                  >
+                    Pay {role} <ArrowUpRight />
+                  </button>
+                ))}
+            </>
+          ) : (
+            <>
+              <input
+                aria-label={role + " AnomaPay address"}
+                maxLength={200}
+                autoComplete="off"
+                spellCheck="false"
+                placeholder="AnomaPay address, not 0x…"
+                value={address}
+                readOnly={!canEditAddress(requested, role)}
+                onChange={(e) =>
+                  canEditAddress(requested, role) &&
+                  set(
+                    payees.map((a, j) =>
+                      index === j ? e.target.value.trim() : a,
+                    ),
+                  )
+                }
+              />
+              {!canEditAddress(requested, role) ? (
+                <small>Requested · Address locked</small>
+              ) : (
+                address && (
+                  <small className={url ? "positive" : "error"}>
+                    {url
+                      ? "Address checksum valid"
+                      : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
+                  </small>
+                )
+              )}
+            </>
+          )}
+        </div>
+      ))}
+      {review ? (
         <>
-          <p>
-            Start a new payroll cycle. Copy the addresses and amounts above.
-            Compare each full address after pasting. Confirm BNB Smart Chain,
-            USDT and a single shielded batch. Stop if fees reduce a payout, a
-            minimum applies or the batch splits.
-          </p>
-          <a
-            className="primary"
-            href="https://anomapay.app/business/enter"
-            target="_blank"
-            rel="noreferrer"
+          {business && pending("Business")}
+          {!started && (
+            <details>
+              <summary>Prefer a manual Business batch?</summary>
+              <p className="note">
+                Enter the amounts and addresses in one payroll cycle instead.
+                Stop if the net payouts differ. Don’t also pay with Personal.
+              </p>
+              <button
+                className="inline"
+                onClick={() =>
+                  launch("Business", "https://anomapay.app/business/enter")
+                }
+              >
+                Open AnomaPay Business <ArrowUpRight />
+              </button>
+            </details>
+          )}
+          <button
+            className={started ? "primary" : "inline centered"}
+            onClick={verify}
           >
-            Open AnomaPay Business <ArrowUpRight />
-          </a>
-          <p className="note">
-            Only AnomaPay can move funds. Approve once there, then wait for
-            finality. Never retry an uncertain payment.
-          </p>
-          <div className="between">
-            <button className="inline" onClick={() => lock(false)}>
-              Edit plan
+            Verify on BSC <ArrowRight />
+          </button>
+          {editable && (
+            <button
+              className="inline centered"
+              onClick={() => switchStep(false)}
+            >
+              Edit addresses
             </button>
-            <button className="inline" onClick={verify}>
-              Verify on BSC <ArrowRight />
-            </button>
-          </div>
+          )}
         </>
       ) : (
         <>
           <p className="note">
-            Only checks format and uniqueness, not ownership. Data stays in this
-            tab. Never paste keys or seed phrases.
+            Kindfold checks format, not ownership. Never paste keys or seed
+            phrases.
           </p>
           <button
             className="primary"
-            disabled={!valid.every(Boolean) || !demo.length}
-            onClick={() => lock(true)}
+            disabled={!ready}
+            onClick={() => switchStep(true)}
           >
-            Review {total} USDT batch <ArrowRight />
+            Review {total} USDT <ArrowRight />
           </button>
         </>
       )}
     </>
   );
 }
-export function Verify({ terms }: { terms?: Terms }) {
+export function Verify({
+  terms,
+  business = false,
+}: {
+  terms?: Terms;
+  business?: boolean;
+}) {
   const payments = terms && paymentAmounts(terms);
   const amounts = terms && split(terms);
   const [hash, setHash] = useState("");
@@ -233,12 +317,16 @@ export function Verify({ terms }: { terms?: Terms }) {
   const [proof, show] = useState<Evidence>();
   const [tag, match] = useState("");
   const [deltas, record] = useState(["", "", ""]);
+  const [recipient, pick] = useState(0);
+  const [batch, setBatch] = useState(business);
   async function check(input: string) {
     wait(true);
     show(undefined);
     fail("");
     match("");
     record(["", "", ""]);
+    pick(0);
+    setBatch(business);
     setHash(input);
     try {
       show(await lookup(input));
@@ -330,7 +418,7 @@ export function Verify({ terms }: { terms?: Terms }) {
           </div>
           <p>
             {transfer &&
-              `AnomaPay Personal run · ${transfer.role} (sender-reported). This is separate from any current draft. `}
+              `AnomaPay Personal example · ${transfer.role}. This is separate from your fund. `}
             {example
               ? "Public example only. This is not a Kindfold payout. "
               : ""}
@@ -366,14 +454,56 @@ export function Verify({ terms }: { terms?: Terms }) {
             <details>
               <summary>Reconcile the recipient amounts</summary>
               <p>
-                Enter each recipient’s independently observed net increase,
+                {batch
+                  ? "Enter each recipient’s independently observed net increase from this batch,"
+                  : "Each Personal transfer pays one recipient. Check this transfer’s recipient against their own amount, using their independently observed net increase,"}{" "}
                 excluding unrelated activity. Omit thousands separators and use
-                a decimal point for more than two places. These checks are
-                self-reported, not on-chain evidence.
+                a decimal point for more than two places. These are
+                self-reported balance changes, not on-chain proof of who
+                received funds.
               </p>
+              <label className="field">
+                Transfer type
+                <select
+                  value={batch ? "business" : "personal"}
+                  onChange={(e) => {
+                    setBatch(e.target.value === "business");
+                    record(["", "", ""]);
+                  }}
+                >
+                  <option value="personal">Personal (one recipient)</option>
+                  <option value="business">Business (batch)</option>
+                </select>
+                <small>
+                  You choose this. The public hash can’t show whether Personal
+                  or Business was used.
+                </small>
+              </label>
+              {!batch && (
+                <label className="field">
+                  Recipient of this transfer
+                  <select
+                    value={recipient}
+                    onChange={(e) => {
+                      pick(Number(e.target.value));
+                      record(["", "", ""]);
+                    }}
+                  >
+                    {roles.map(
+                      (r, i) =>
+                        amounts[i] > 0 && (
+                          <option key={r} value={i}>
+                            {r}
+                          </option>
+                        ),
+                    )}
+                  </select>
+                </label>
+              )}
               {roles.map(
                 (r, i) =>
-                  amounts[i] > 0 && (
+                  amounts[i] > 0 &&
+                  (batch || i === recipient) && (
                     <label key={r} className="field">
                       {r} · expected {payments[i]} USDT
                       <input
@@ -392,15 +522,17 @@ export function Verify({ terms }: { terms?: Terms }) {
               )}
               <p>
                 {!proof.final ||
-                !proof.actions.some(
-                  (a) => a.commitments.length >= amounts.filter(Boolean).length,
+                !enoughOutputs(
+                  batch,
+                  proof.actions.map((a) => a.commitments.length),
+                  amounts,
                 )
                   ? "No finalized action with enough outputs."
-                  : deltas.every(
-                        (v, i) => !amounts[i] || matchesAmount(v, payments[i]),
-                      )
-                    ? "All reported deltas match the current split."
-                    : "Waiting for matching deltas."}
+                  : !deltasMatch(batch, deltas, payments, amounts, recipient)
+                    ? "Waiting for matching deltas."
+                    : batch
+                      ? "All reported deltas match the current split. Self-reported, not on-chain proof."
+                      : `The reported ${roles[recipient]} delta matches ${payments[recipient]} USDT. Self-reported, not on-chain proof.`}
               </p>
             </details>
           )}
