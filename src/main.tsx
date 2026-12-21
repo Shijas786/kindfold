@@ -19,7 +19,6 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./style.css";
-import art from "./dove.webp";
 import heart from "../heart.svg";
 import {
   roles,
@@ -40,7 +39,7 @@ import {
 } from "./wallet";
 import { Modal, CopyValue } from "./common";
 import { Create, Revise, Progress, Breakdown } from "./forms";
-import { Handoff, Verify } from "./live";
+import { Handoff, MainnetRun, Verify } from "./live";
 
 type Sheet =
   "reset" | "wallet" | "receipt" | "privacy" | "verify" | "handoff" | "public";
@@ -379,8 +378,8 @@ function Privacy() {
       </p>
       <p>
         <b>This desk</b> runs the AnomaPay SDK locally with two synthetic
-        inputs. It never broadcasts. Actual payments are signed separately in
-        AnomaPay Business.
+        inputs. It never broadcasts. The featured run used AnomaPay Personal.
+        New payout plans open AnomaPay Business for separate approval.
       </p>
       <a
         className="inline"
@@ -559,15 +558,10 @@ function App() {
             <em>Return the rest.</em>
           </h1>
           <p>
-            When the bill drops, calculate each supporter’s refund and prepare
-            one private payout in AnomaPay.
+            When the bill drops, calculate each supporter’s refund and plan the
+            private payouts for AnomaPay.
           </p>
-          <div className="art">
-            <img
-              src={art}
-              alt="A folded paper dove carries a heart-sealed envelope over a hillside clinic."
-            />
-          </div>
+          <MainnetRun />
         </section>
         <section id="fund" className={"paper " + (result ? "done" : "")}>
           {creating || !fund || !terms ? (

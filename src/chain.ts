@@ -8,6 +8,22 @@ import {
 } from "viem";
 import { bsc } from "viem/chains";
 
+// Roles are reported by the sender, not receipt fields.
+export const mainnetRun = [
+  {
+    role: "Clinic",
+    hash: "0xc8f314300ca2a2bbf39a133e37bcc1056ed515c5ce95d7a965c6d07ccd4ddf45",
+  },
+  {
+    role: "Supporter A",
+    hash: "0x493dcd50abffa96fcf9637301766905d7e27ae5094672721581fd4a54a57166b",
+  },
+  {
+    role: "Supporter B",
+    hash: "0x338edd57a31a47c1582fcc9a68248e41cd1bb5e1ab82a76b189a0e2adb5d925c",
+  },
+] as const;
+
 export const sample =
   "0x5f9aa8698ba389c5e6d0d073b620be52cad91ee3744c9a8b8735507a78458c80";
 export const adapter = "0x96f77c57a9fd3c3bd9fa249ded3d81335bfd053b";

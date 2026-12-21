@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
-import { checkFinality } from "../src/chain";
+import { checkFinality, mainnetRun, validHash } from "../src/chain";
 import {
   initial,
   digest,
@@ -29,6 +29,21 @@ globalThis.fetch = async (url, opts) =>
 const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
+test("the documented mainnet run links three distinct receipts by role", async () => {
+  const readme = await readFile(
+    new URL("../README.md", import.meta.url),
+    "utf8",
+  );
+  const hashes = mainnetRun.map((t) => t.hash);
+  assert.equal(new Set(hashes).size, 3);
+  for (const { hash, role } of mainnetRun) {
+    assert.ok(validHash(hash));
+    const line = readme
+      .split("\n")
+      .find((row) => row.includes("https://bscscan.com/tx/" + hash));
+    assert.ok(line?.startsWith("| " + role + " "));
+  }
+});
 test("the separate 1 USDT handoff preserves even a one-cent share", () => {
   assert.deepEqual(paymentAmounts(initial), ["0.70", "0.18", "0.12"]);
   assert.deepEqual(paymentAmounts({ ...initial, bill: 9999 }), [

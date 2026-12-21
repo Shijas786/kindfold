@@ -208,9 +208,9 @@ h1 em {
   min-width: 0;
 }
 .art {
-  width: 96%;
-  max-width: 490px;
-  margin: 16px 0 -4px -5px;
+  width: 34%;
+  max-width: 157px;
+  margin: -8px 0;
   mix-blend-mode: multiply;
   position: relative;
 }
@@ -687,10 +687,6 @@ summary {
   .paper {
     padding: 28px 34px;
   }
-  .art {
-    width: 78%;
-    margin: 13px 0 -6px;
-  }
   .paper h2 {
     font-size: 43px;
     margin: 9px 0 18px;
@@ -750,9 +746,6 @@ summary {
   }
   .story p {
     font-size: 16px;
-  }
-  .art {
-    width: 100%;
   }
   .row {
     font-size: 15px;
@@ -915,6 +908,109 @@ summary {
   }
   .story h1 {
     font-size: clamp(36px, 10.8vw, 59px);
+  }
+}
+.run {
+  margin-top: 23px;
+  padding: 20px 23px 16px;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #f1f4e6, #f7f8eb);
+  border: 1px solid #d6dfcb;
+}
+.run h2 {
+  font-size: clamp(37px, 3.6vw, 49px);
+  margin: 6px 0 0;
+}
+.story .run p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-top: 10px;
+  max-width: none;
+}
+.run-links {
+  margin: 14px 0 12px;
+  border-top: 1px dashed #bccbb7;
+}
+.run-links a {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 3px clamp(10px, 2vw, 25px);
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 0;
+  border-bottom: 1px solid #d6dfcb;
+}
+.run-links a:hover span:last-of-type {
+  text-decoration: underline;
+}
+.run-links a:last-child {
+  border-bottom: 1px dashed #bccbb7;
+}
+.run-links a code {
+  font-size: 12px;
+}
+.run-links a span:last-of-type {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--green);
+  gap: 2px;
+}
+.run-links svg {
+  width: 15px;
+  height: 15px;
+}
+.run-links small {
+  grid-column: 1/-1;
+  color: var(--green);
+}
+.run .inline {
+  margin-top: 8px;
+  min-height: 34px;
+  color: var(--green);
+}
+.run-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 18px 0;
+  font-size: 14px;
+}
+.run-options b {
+  width: 100%;
+}
+@media (max-width: 960px) {
+  .run {
+    padding: 16px;
+  }
+  .run-links a {
+    column-gap: 8px;
+    font-size: 13px;
+  }
+  .run-links a span:last-of-type {
+    font-size: 12px;
+  }
+  .run .kicker {
+    font-size: 10px;
+    letter-spacing: 0.09em;
+  }
+}
+@media (max-width: 760px) {
+  .run {
+    margin-top: 15px;
+  }
+}
+@media (max-width: 350px) {
+  .run {
+    padding: 13px;
+  }
+  .run-links a code {
+    font-size: 11px;
+  }
+  .run-links a {
+    column-gap: 4px;
+    font-size: 12px;
   }
 }
 .paper {
