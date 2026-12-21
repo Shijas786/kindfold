@@ -6,6 +6,8 @@ import bs58 from "bs58";
 import {
   canEditAddress,
   canRequest,
+  deltasMatch,
+  enoughOutputs,
   payoutRequests,
 } from "../src/requests";
 import { checkFinality, mainnetRun, validHash } from "../src/chain";
@@ -257,4 +259,28 @@ test("Personal requests leave unrequested supporter addresses editable", () => {
   assert.ok(!canRequest(["Clinic"], "Business"));
   assert.ok(!canRequest(["Business"], "Business"));
   assert.ok(canRequest([], "Business"));
+});
+test("a Personal transfer reconciles one recipient; Business needs every output", () => {
+  const cents = split(initial);
+  const payments = paymentAmounts(initial);
+  assert.ok(!enoughOutputs(true, [2], cents));
+  assert.ok(enoughOutputs(true, [3], cents));
+  assert.ok(enoughOutputs(false, [2], cents));
+  assert.ok(!enoughOutputs(false, [0], cents));
+  const deltas = ["", "0.18", ""];
+  assert.ok(deltasMatch(false, deltas, payments, cents, 1));
+  assert.ok(!deltasMatch(false, deltas, payments, cents, 0));
+  assert.ok(!deltasMatch(false, ["", "0.12", ""], payments, cents, 1));
+  assert.ok(!deltasMatch(true, deltas, payments, cents, 1));
+  assert.ok(deltasMatch(true, ["0.70", "0.18", "0.12"], payments, cents, 0));
+  const noChange = { ...initial, bill: total };
+  assert.ok(
+    !deltasMatch(
+      false,
+      ["1", "", ""],
+      paymentAmounts(noChange),
+      split(noChange),
+      1,
+    ),
+  );
 });

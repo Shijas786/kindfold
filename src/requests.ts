@@ -1,6 +1,12 @@
 import { isValidPayAddress, tokenId } from "@anomaorg/anoma-app-sdk";
 import bs58 from "bs58";
-import { paymentAmounts, roles, split, type Terms } from "./fund";
+import {
+  matchesAmount,
+  paymentAmounts,
+  roles,
+  split,
+  type Terms,
+} from "./fund";
 
 const token = tokenId({ network: "bsc", symbol: "USDT" });
 
@@ -49,4 +55,30 @@ export function canRequest(requested: RequestId[], id: RequestId) {
 
 export function canEditAddress(requested: RequestId[], role: RequestId) {
   return !requested.includes("Business") && !requested.includes(role);
+}
+
+// A Business batch carries every recipient output; a Personal transfer carries one recipient plus change.
+export function enoughOutputs(
+  business: boolean,
+  commitments: number[],
+  cents: number[],
+) {
+  const needed = business ? cents.filter(Boolean).length : 1;
+  return commitments.some((n) => n >= needed);
+}
+
+export function deltasMatch(
+  business: boolean,
+  deltas: string[],
+  payments: string[],
+  cents: number[],
+  recipient: number,
+) {
+  const checked = cents.flatMap((c, i) =>
+    c > 0 && (business || i === recipient) ? [i] : [],
+  );
+  return (
+    checked.length > 0 &&
+    checked.every((i) => matchesAmount(deltas[i], payments[i]))
+  );
 }

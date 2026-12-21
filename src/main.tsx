@@ -813,7 +813,12 @@ function App() {
               }}
             />
           )}
-          {sheet === "verify" && <Verify terms={result ? terms : undefined} />}
+          {sheet === "verify" && (
+            <Verify
+              terms={result ? terms : undefined}
+              business={requested.includes("Business")}
+            />
+          )}
           {sheet === "handoff" && terms && result && (
             <Handoff
               terms={terms}

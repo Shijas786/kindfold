@@ -8,6 +8,8 @@ import {
 import {
   canEditAddress,
   canRequest,
+  deltasMatch,
+  enoughOutputs,
   payoutRequests,
   type RequestId,
 } from "./requests";
@@ -18,7 +20,6 @@ import {
   split,
   type Terms,
   paymentAmounts,
-  matchesAmount,
   amount,
 } from "./fund";
 import { Progress } from "./forms";
@@ -301,7 +302,13 @@ export function Handoff({
     </>
   );
 }
-export function Verify({ terms }: { terms?: Terms }) {
+export function Verify({
+  terms,
+  business = false,
+}: {
+  terms?: Terms;
+  business?: boolean;
+}) {
   const payments = terms && paymentAmounts(terms);
   const amounts = terms && split(terms);
   const [hash, setHash] = useState("");
@@ -310,6 +317,7 @@ export function Verify({ terms }: { terms?: Terms }) {
   const [proof, show] = useState<Evidence>();
   const [tag, match] = useState("");
   const [deltas, record] = useState(["", "", ""]);
+  const [recipient, pick] = useState(0);
   async function check(input: string) {
     wait(true);
     show(undefined);
@@ -443,14 +451,36 @@ export function Verify({ terms }: { terms?: Terms }) {
             <details>
               <summary>Reconcile the recipient amounts</summary>
               <p>
-                Enter each recipient’s independently observed net increase,
+                {business
+                  ? "Enter each recipient’s independently observed net increase from this batch,"
+                  : "Each Personal transfer pays one recipient. Check this transfer’s recipient against their own amount, using their independently observed net increase,"}{" "}
                 excluding unrelated activity. Omit thousands separators and use
-                a decimal point for more than two places. These checks are
-                self-reported, not on-chain evidence.
+                a decimal point for more than two places. These are
+                self-reported balance changes, not on-chain proof of who
+                received funds.
               </p>
+              {!business && (
+                <label className="field">
+                  Recipient of this transfer
+                  <select
+                    value={recipient}
+                    onChange={(e) => pick(Number(e.target.value))}
+                  >
+                    {roles.map(
+                      (r, i) =>
+                        amounts[i] > 0 && (
+                          <option key={r} value={i}>
+                            {r}
+                          </option>
+                        ),
+                    )}
+                  </select>
+                </label>
+              )}
               {roles.map(
                 (r, i) =>
-                  amounts[i] > 0 && (
+                  amounts[i] > 0 &&
+                  (business || i === recipient) && (
                     <label key={r} className="field">
                       {r} · expected {payments[i]} USDT
                       <input
@@ -469,15 +499,17 @@ export function Verify({ terms }: { terms?: Terms }) {
               )}
               <p>
                 {!proof.final ||
-                !proof.actions.some(
-                  (a) => a.commitments.length >= amounts.filter(Boolean).length,
+                !enoughOutputs(
+                  business,
+                  proof.actions.map((a) => a.commitments.length),
+                  amounts,
                 )
                   ? "No finalized action with enough outputs."
-                  : deltas.every(
-                        (v, i) => !amounts[i] || matchesAmount(v, payments[i]),
-                      )
-                    ? "All reported deltas match the current split."
-                    : "Waiting for matching deltas."}
+                  : !deltasMatch(business, deltas, payments, amounts, recipient)
+                    ? "Waiting for matching deltas."
+                    : business
+                      ? "All reported deltas match the current split. Self-reported, not on-chain proof."
+                      : `The reported ${roles[recipient]} delta matches ${payments[recipient]} USDT. Self-reported, not on-chain proof.`}
               </p>
             </details>
           )}
