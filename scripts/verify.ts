@@ -1,8 +1,9 @@
 import { lookup, mainnetRun } from "../src/chain";
 
-const hashes = process.argv[2]
-  ? [process.argv[2]]
-  : mainnetRun.map((t) => t.hash);
+const hashes =
+  process.argv[2] === undefined
+    ? mainnetRun.map((t) => t.hash)
+    : [process.argv[2]];
 console.log(
   "Checking Anoma execution on BSC, not private amounts or recipients.",
 );
