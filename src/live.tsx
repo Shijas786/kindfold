@@ -318,12 +318,15 @@ export function Verify({
   const [tag, match] = useState("");
   const [deltas, record] = useState(["", "", ""]);
   const [recipient, pick] = useState(0);
+  const [batch, setBatch] = useState(business);
   async function check(input: string) {
     wait(true);
     show(undefined);
     fail("");
     match("");
     record(["", "", ""]);
+    pick(0);
+    setBatch(business);
     setHash(input);
     try {
       show(await lookup(input));
@@ -451,7 +454,7 @@ export function Verify({
             <details>
               <summary>Reconcile the recipient amounts</summary>
               <p>
-                {business
+                {batch
                   ? "Enter each recipient’s independently observed net increase from this batch,"
                   : "Each Personal transfer pays one recipient. Check this transfer’s recipient against their own amount, using their independently observed net increase,"}{" "}
                 excluding unrelated activity. Omit thousands separators and use
@@ -459,12 +462,32 @@ export function Verify({
                 self-reported balance changes, not on-chain proof of who
                 received funds.
               </p>
-              {!business && (
+              <label className="field">
+                Transfer type
+                <select
+                  value={batch ? "business" : "personal"}
+                  onChange={(e) => {
+                    setBatch(e.target.value === "business");
+                    record(["", "", ""]);
+                  }}
+                >
+                  <option value="personal">Personal (one recipient)</option>
+                  <option value="business">Business (batch)</option>
+                </select>
+                <small>
+                  You choose this. The public hash can’t show whether Personal
+                  or Business was used.
+                </small>
+              </label>
+              {!batch && (
                 <label className="field">
                   Recipient of this transfer
                   <select
                     value={recipient}
-                    onChange={(e) => pick(Number(e.target.value))}
+                    onChange={(e) => {
+                      pick(Number(e.target.value));
+                      record(["", "", ""]);
+                    }}
                   >
                     {roles.map(
                       (r, i) =>
@@ -480,7 +503,7 @@ export function Verify({
               {roles.map(
                 (r, i) =>
                   amounts[i] > 0 &&
-                  (business || i === recipient) && (
+                  (batch || i === recipient) && (
                     <label key={r} className="field">
                       {r} · expected {payments[i]} USDT
                       <input
@@ -500,14 +523,14 @@ export function Verify({
               <p>
                 {!proof.final ||
                 !enoughOutputs(
-                  business,
+                  batch,
                   proof.actions.map((a) => a.commitments.length),
                   amounts,
                 )
                   ? "No finalized action with enough outputs."
-                  : !deltasMatch(business, deltas, payments, amounts, recipient)
+                  : !deltasMatch(batch, deltas, payments, amounts, recipient)
                     ? "Waiting for matching deltas."
-                    : business
+                    : batch
                       ? "All reported deltas match the current split. Self-reported, not on-chain proof."
                       : `The reported ${roles[recipient]} delta matches ${payments[recipient]} USDT. Self-reported, not on-chain proof.`}
               </p>
