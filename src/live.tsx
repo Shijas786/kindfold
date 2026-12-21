@@ -5,7 +5,12 @@ import {
   ShieldCheck,
   ArrowRight,
 } from "lucide-react";
-import { payoutRequests, type RequestId } from "./requests";
+import {
+  canEditAddress,
+  canRequest,
+  payoutRequests,
+  type RequestId,
+} from "./requests";
 import {
   roles,
   short,
@@ -120,8 +125,9 @@ export function Handoff({
   const total = isSample ? "1" : amount(terms.total);
   const started = requested.length > 0;
   const business = requested.includes("Business");
-  const [review, setReview] = useState(started);
   const ready = requests.every(({ url }) => url);
+  const editable = requests.some(({ role }) => canEditAddress(requested, role));
+  const [review, setReview] = useState(started && (ready || !editable));
   const heading = useRef<HTMLHeadingElement>(null);
 
   function switchStep(next: boolean) {
@@ -131,7 +137,7 @@ export function Handoff({
   }
 
   function launch(id: RequestId, url: string) {
-    if (!ready || !review || requested.includes(id)) return;
+    if (!ready || !review || !canRequest(requested, id)) return;
     setRequested([...requested, id]);
     window.open(
       url,
@@ -217,7 +223,9 @@ export function Handoff({
                 spellCheck="false"
                 placeholder="AnomaPay address, not 0x…"
                 value={address}
+                readOnly={!canEditAddress(requested, role)}
                 onChange={(e) =>
+                  canEditAddress(requested, role) &&
                   set(
                     payees.map((a, j) =>
                       index === j ? e.target.value.trim() : a,
@@ -225,12 +233,16 @@ export function Handoff({
                   )
                 }
               />
-              {address && (
-                <small className={url ? "positive" : "error"}>
-                  {url
-                    ? "Address checksum valid"
-                    : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
-                </small>
+              {!canEditAddress(requested, role) ? (
+                <small>Requested · Address locked</small>
+              ) : (
+                address && (
+                  <small className={url ? "positive" : "error"}>
+                    {url
+                      ? "Address checksum valid"
+                      : "Use a distinct, valid AnomaPay address. Test identities are blocked."}
+                  </small>
+                )
               )}
             </>
           )}
@@ -262,7 +274,7 @@ export function Handoff({
           >
             Verify on BSC <ArrowRight />
           </button>
-          {!started && (
+          {editable && (
             <button
               className="inline centered"
               onClick={() => switchStep(false)}

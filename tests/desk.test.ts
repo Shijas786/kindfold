@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
 import bs58 from "bs58";
-import { payoutRequests } from "../src/requests";
+import {
+  canEditAddress,
+  canRequest,
+  payoutRequests,
+} from "../src/requests";
 import { checkFinality, mainnetRun, validHash } from "../src/chain";
 import {
   initial,
@@ -234,4 +238,23 @@ test("no change generates no zero-value outputs", () => {
     desk.settle(draft, terms, digest(draft.bill)).receipts.length,
     1,
   );
+});
+test("Personal requests leave unrequested supporter addresses editable", () => {
+  for (const role of ["Supporter A", "Supporter B"] as const) {
+    assert.ok(canEditAddress(["Clinic"], role));
+    assert.ok(canRequest(["Clinic"], role));
+  }
+  assert.ok(!canEditAddress(["Clinic"], "Clinic"));
+  assert.ok(!canEditAddress(["Clinic", "Supporter A"], "Supporter A"));
+  // After clearing a cancelled request, the supporter can be edited and retried.
+  assert.ok(canEditAddress(["Clinic"], "Supporter A"));
+  assert.ok(canRequest(["Clinic"], "Supporter A"));
+  assert.ok(!canRequest(["Clinic", "Supporter A"], "Supporter A"));
+  for (const role of ["Clinic", "Supporter A", "Supporter B"] as const) {
+    assert.ok(!canEditAddress(["Business"], role));
+    assert.ok(!canRequest(["Business"], role));
+  }
+  assert.ok(!canRequest(["Clinic"], "Business"));
+  assert.ok(!canRequest(["Business"], "Business"));
+  assert.ok(canRequest([], "Business"));
 });

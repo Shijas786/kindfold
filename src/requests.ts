@@ -38,3 +38,15 @@ export function payoutRequests(
 }
 
 export type RequestId = (typeof roles)[number] | "Business";
+
+// Business pays every recipient in one batch, so it excludes Personal requests and vice versa.
+export function canRequest(requested: RequestId[], id: RequestId) {
+  if (requested.includes(id)) return false;
+  return id === "Business"
+    ? requested.length === 0
+    : !requested.includes("Business");
+}
+
+export function canEditAddress(requested: RequestId[], role: RequestId) {
+  return !requested.includes("Business") && !requested.includes(role);
+}
