@@ -40,7 +40,7 @@ export function MainnetRun() {
       <div className="between">
         <div>
           <span className="kicker">BNB Smart Chain · Mainnet</span>
-          <h2 id="run-title">0.01 USDT fund</h2>
+          <h2 id="run-title">Payout proof</h2>
         </div>
         <div className="art">
           <img
@@ -54,7 +54,7 @@ export function MainnetRun() {
         Personal. Kindfold didn’t send or batch them.
       </p>
       <div className="run-links">
-        {mainnetRun.map(({ role, amount, hash }, index) => {
+        {mainnetRun.map(({ role, hash }, index) => {
           const check = checks[index];
           return (
             <a
@@ -64,7 +64,7 @@ export function MainnetRun() {
               rel="noreferrer"
             >
               <span>{role}</span>
-              <b>{amount} USDT</b>
+              <code>{hash.slice(0, 6)}…{hash.slice(-4)}</code>
               <span>
                 BscScan <ArrowUpRight />
               </span>
@@ -82,7 +82,7 @@ export function MainnetRun() {
         })}
       </div>
       <p>
-        The sender reported the split. BSC confirms Anoma execution, not private
+        The sender reported the roles. BSC confirms Anoma execution, not private
         amounts or recipients.
       </p>
       <button className="inline" disabled={busy} onClick={verify}>
@@ -286,7 +286,7 @@ export function Verify({ terms }: { terms?: Terms }) {
         </button>
       </form>
       <div className="run-options">
-        <b>0.01 USDT run · AnomaPay Personal</b>
+        <b>Mainnet proof · AnomaPay Personal</b>
         {mainnetRun.map(({ role, hash }) => (
           <button
             key={hash}

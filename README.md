@@ -4,19 +4,17 @@ When a clinic lowers its bill, Kindfold prepares a payment to the clinic and pro
 
 [Open the fund desk](https://shijas786.github.io/kindfold/) · [AnomaPay](https://docs.anoma.net/anoma-pay-introduction) · [BNB Smart Chain adapter](https://bscscan.com/address/0x96f77c57a9fd3c3bd9fa249ded3d81335bfd053b)
 
-## Mainnet proof · 0.01 USDT fund
+## Mainnet proof · AnomaPay Personal
 
 The sender made **three separate shielded transfers in the AnomaPay Personal app** on BNB Smart Chain mainnet. Kindfold did not broadcast them. This was not an atomic Business batch: deposits failed in the Business beta, so the sender used Personal instead.
 
-| Sender-reported role | USDT, excluding fees | BscScan |
-| --- | ---: | --- |
-| Clinic payment | 0.007 | [0xc8f31430…ddf45](https://bscscan.com/tx/0xc8f314300ca2a2bbf39a133e37bcc1056ed515c5ce95d7a965c6d07ccd4ddf45) |
-| Supporter A refund | 0.0018 | [0x493dcd50…7166b](https://bscscan.com/tx/0x493dcd50abffa96fcf9637301766905d7e27ae5094672721581fd4a54a57166b) |
-| Supporter B refund | 0.0012 | [0x338edd57…d925c](https://bscscan.com/tx/0x338edd57a31a47c1582fcc9a68248e41cd1bb5e1ab82a76b189a0e2adb5d925c) |
+| Sender-reported role | BscScan |
+| --- | --- |
+| Clinic payment | [0xc8f31430…ddf45](https://bscscan.com/tx/0xc8f314300ca2a2bbf39a133e37bcc1056ed515c5ce95d7a965c6d07ccd4ddf45) |
+| Supporter A refund | [0x493dcd50…7166b](https://bscscan.com/tx/0x493dcd50abffa96fcf9637301766905d7e27ae5094672721581fd4a54a57166b) |
+| Supporter B refund | [0x338edd57…d925c](https://bscscan.com/tx/0x338edd57a31a47c1582fcc9a68248e41cd1bb5e1ab82a76b189a0e2adb5d925c) |
 
-Choose **Verify all 3 on BSC** on the [live site](https://shijas786.github.io/kindfold/) or run `npm run verify`. The verifier checks successful Anoma adapter events, canonical blocks and finality without a wallet. The public receipts cannot establish the private amounts, recipients, or that the transfers belong to one fund. The split above comes from the sender, not the chain.
-
-This run used the 70/18/12 proportions at a sub-cent scale. The fund form below works in whole cents and is separate from this historical run.
+Choose **Verify all 3 on BSC** on the [live site](https://shijas786.github.io/kindfold/) or run `npm run verify`. The verifier checks successful Anoma adapter events, canonical blocks and finality without a wallet. The public receipts cannot establish the private amounts, recipients, or that the transfers belong to one fund. The examples below are separate from this run.
 
 ## Create a fund
 

@@ -947,8 +947,8 @@ summary {
 .run-links a:last-child {
   border-bottom: 1px dashed #bccbb7;
 }
-.run-links a b {
-  font-variant-numeric: tabular-nums;
+.run-links a code {
+  font-size: 12px;
 }
 .run-links a span:last-of-type {
   display: flex;
@@ -1004,6 +1004,9 @@ summary {
 @media (max-width: 350px) {
   .run {
     padding: 13px;
+  }
+  .run-links a code {
+    font-size: 11px;
   }
   .run-links a {
     column-gap: 4px;
