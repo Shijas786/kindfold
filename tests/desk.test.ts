@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { openDesk } from "../src/anoma";
-import { checkFinality } from "../src/chain";
+import { checkFinality, mainnetRun, validHash } from "../src/chain";
 import {
   initial,
   digest,
@@ -29,6 +29,25 @@ globalThis.fetch = async (url, opts) =>
 const desk = await openDesk();
 const signed = desk.issue(initial);
 const consent = digest(signed.bill);
+test("the documented mainnet run has three distinct transfers totaling 0.01 USDT", async () => {
+  const readme = await readFile(
+    new URL("../README.md", import.meta.url),
+    "utf8",
+  );
+  const hashes = mainnetRun.map((t) => t.hash);
+  assert.equal(new Set(hashes).size, 3);
+  for (const { hash, amount } of mainnetRun) {
+    assert.ok(validHash(hash));
+    const line = readme
+      .split("\n")
+      .find((row) => row.includes("https://bscscan.com/tx/" + hash));
+    assert.ok(line?.includes("| " + amount + " |"));
+  }
+  assert.deepEqual(
+    mainnetRun.map((t) => t.amount),
+    ["0.007", "0.0018", "0.0012"],
+  );
+});
 test("the separate 1 USDT handoff preserves even a one-cent share", () => {
   assert.deepEqual(paymentAmounts(initial), ["0.70", "0.18", "0.12"]);
   assert.deepEqual(paymentAmounts({ ...initial, bill: 9999 }), [

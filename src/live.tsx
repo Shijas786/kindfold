@@ -17,8 +17,88 @@ import {
   amount,
 } from "./fund";
 import { Progress } from "./forms";
-import { lookup, sample, validHash, type Evidence } from "./chain";
+import { lookup, mainnetRun, sample, validHash, type Evidence } from "./chain";
 import { CopyValue } from "./common";
+import art from "./dove.webp";
+
+export function MainnetRun() {
+  const [busy, setBusy] = useState(false);
+  const [checks, setChecks] = useState<PromiseSettledResult<Evidence>[]>([]);
+  const finalized = checks.filter(
+    (c) => c.status === "fulfilled" && c.value.final,
+  ).length;
+  async function verify() {
+    setBusy(true);
+    setChecks([]);
+    setChecks(
+      await Promise.allSettled(mainnetRun.map(({ hash }) => lookup(hash))),
+    );
+    setBusy(false);
+  }
+  return (
+    <section className="run" aria-labelledby="run-title">
+      <div className="between">
+        <div>
+          <span className="kicker">BNB Smart Chain · Mainnet</span>
+          <h2 id="run-title">0.01 USDT fund</h2>
+        </div>
+        <div className="art">
+          <img
+            src={art}
+            alt="A paper dove carries an envelope over a hillside clinic."
+          />
+        </div>
+      </div>
+      <p>
+        One clinic payment and two refunds, sent separately in AnomaPay
+        Personal. Kindfold didn’t send or batch them.
+      </p>
+      <div className="run-links">
+        {mainnetRun.map(({ role, amount, hash }, index) => {
+          const check = checks[index];
+          return (
+            <a
+              key={hash}
+              href={"https://bscscan.com/tx/" + hash}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>{role}</span>
+              <b>{amount} USDT</b>
+              <span>
+                BscScan <ArrowUpRight />
+              </span>
+              {check && (
+                <small>
+                  {check.status === "rejected"
+                    ? "Check failed · Try again"
+                    : (check.value.final ? "Finalized" : "Not yet final") +
+                      " · Block " +
+                      check.value.block}
+                </small>
+              )}
+            </a>
+          );
+        })}
+      </div>
+      <p>
+        The sender reported the split. BSC confirms Anoma execution, not private
+        amounts or recipients.
+      </p>
+      <button className="inline" disabled={busy} onClick={verify}>
+        <ShieldCheck />
+        <span aria-live="polite">
+          {busy
+            ? "Checking BSC…"
+            : checks.length
+              ? finalized + " of 3 finalized · Check again"
+              : "Verify all 3 on BSC"}
+        </span>
+      </button>
+    </section>
+  );
+}
+
 export function Handoff({
   terms,
   payees,
@@ -169,6 +249,7 @@ export function Verify({ terms }: { terms?: Terms }) {
     }
   }
   const example = proof?.hash.toLowerCase() === sample;
+  const transfer = mainnetRun.find((t) => t.hash === proof?.hash.toLowerCase());
   return (
     <>
       {terms ? (
@@ -204,15 +285,19 @@ export function Verify({ terms }: { terms?: Terms }) {
           {busy ? "Reading BSC…" : "Verify transaction"} <ShieldCheck />
         </button>
       </form>
-      {!proof && (
-        <button
-          className="inline centered"
-          disabled={busy}
-          onClick={() => check(sample)}
-        >
-          Try an unrelated public example <ArrowRight />
-        </button>
-      )}
+      <div className="run-options">
+        <b>0.01 USDT run · AnomaPay Personal</b>
+        {mainnetRun.map(({ role, hash }) => (
+          <button
+            key={hash}
+            className="inline"
+            disabled={busy}
+            onClick={() => check(hash)}
+          >
+            {role} <ArrowRight />
+          </button>
+        ))}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -244,6 +329,8 @@ export function Verify({ terms }: { terms?: Terms }) {
             </a>
           </div>
           <p>
+            {transfer &&
+              `AnomaPay Personal run · ${transfer.role} (sender-reported). This is separate from any current draft. `}
             {example
               ? "Public example only. This is not a Kindfold payout. "
               : ""}
@@ -275,7 +362,7 @@ export function Verify({ terms }: { terms?: Terms }) {
               </p>
             )}
           </details>
-          {!example && amounts && payments && (
+          {!transfer && !example && amounts && payments && (
             <details>
               <summary>Reconcile the recipient amounts</summary>
               <p>
